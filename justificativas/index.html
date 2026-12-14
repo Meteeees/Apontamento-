@@ -5,10 +5,19 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Justificativas diárias</title>
 <meta name="claude:search" content="Ferramenta de apontamento de obra para lançar as justificativas diárias de ponto, como falta, folga, atraso e esquecimento de batida, numa folha igual ao modelo em papel. Escolhe-se o funcionário pela busca, a função, a data, os horários de entrada e saída e uma justificativa pronta ou personalizada; a folha sai para imprimir em PDF ou para o Excel e fica salva por dia. Parece uma folha de ponto ou planilha de justificativas com histórico.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&display=swap">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#111111">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/svg+xml" href="icones/icone.svg">
+<link rel="apple-touch-icon" href="icones/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Justificativas">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <style>
+@font-face{font-family:"Archivo";font-style:normal;font-weight:400 900;font-stretch:62% 125%;font-display:swap;
+src:url(fontes/archivo-latin.woff2) format("woff2");
+unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
 :root{color-scheme:light dark;
 --bg:light-dark(#fff,#0e0e0e);--ink:light-dark(#111,#f2f2f2);--cinza:light-dark(#666,#a3a3a3);
 --linha:light-dark(#d6d6d6,#333);--suave:light-dark(#f3f3f3,#1b1b1b);--verm:#e4002b;
@@ -23,6 +32,9 @@ h1,h2,h3{margin:0;line-height:1.1}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 :focus-visible{outline:3px solid var(--verm);outline-offset:2px}
 [hidden]{display:none!important}
+.faixa-instalar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 20px;border:1.5px solid var(--ink);border-left:8px solid var(--verm);padding:14px 16px;margin:0 0 20px}
+.faixa-instalar p{margin:0;flex:1 1 280px}
+.faixa-instalar div{display:flex;gap:8px;flex-wrap:wrap}
 
 /* ---------- topo ---------- */
 .topo{display:flex;flex-wrap:wrap;align-items:center;gap:4px 20px;padding:8px clamp(16px,3vw,32px) 0;border-bottom:1px solid var(--linha)}
@@ -49,7 +61,7 @@ h1,h2,h3{margin:0;line-height:1.1}
 .dia-nav{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
 .dia-nav input{width:auto;min-width:0}
 .dia-acoes{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-@media (min-width:1100px){.dia{grid-template-columns:auto minmax(0,1fr) auto}.dia-acoes{grid-column:auto;justify-content:flex-end}}
+@media (min-width:1360px){.dia{grid-template-columns:auto minmax(0,1fr) auto}.dia-acoes{grid-column:auto;justify-content:flex-end}}
 
 /* ---------- botões e campos ---------- */
 .b{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0 16px;border:1.5px solid var(--ink);background:var(--bg);color:var(--ink);font-weight:700;cursor:pointer;border-radius:0;text-decoration:none;white-space:nowrap}
@@ -285,12 +297,17 @@ dialog form{display:flex;flex-direction:column;max-height:inherit}
     <button class="b" id="btn-imprimir">Imprimir</button>
     <button class="b" id="btn-pdf">PDF</button>
     <button class="b" id="btn-excel">Excel</button>
+    <button class="b" id="btn-enviar" hidden title="Envia o PDF da folha pelo WhatsApp, e-mail ou outro app">Enviar</button>
     <button class="b pri" id="btn-add">+ Adicionar justificativa</button>
   </div>
 </section>
 
 <main>
   <p class="aviso-geral" id="aviso-geral" hidden></p>
+  <div class="faixa-instalar" id="faixa-instalar" hidden>
+    <p id="faixa-instalar-txt"></p>
+    <div><button class="b pri" id="faixa-instalar-btn" hidden>Instalar o app</button><button class="b" id="faixa-instalar-fechar">Agora não</button></div>
+  </div>
 
   <section class="aba" id="aba-folha" role="tabpanel" aria-labelledby="t-folha">
     <button class="b pri add-celular so-celular" id="btn-add-cel">+ Adicionar justificativa</button>
@@ -375,6 +392,11 @@ dialog form{display:flex;flex-direction:column;max-height:inherit}
         <div><label for="a-preset">Nova opção</label><input id="a-preset" placeholder="Ex.: LIBERADO PELO ENCARREGADO"></div>
         <button class="b" type="submit">Adicionar opção</button>
       </form>
+    </section>
+    <section id="a-instalar" hidden>
+      <h3>Instalar no celular ou tablet</h3>
+      <p class="nota" id="a-instalar-txt"></p>
+      <div class="linha-form" style="margin-top:12px"><button class="b pri" id="a-instalar-btn" hidden>Instalar o app</button></div>
     </section>
     <section>
       <h3>Onde ficam salvas</h3>

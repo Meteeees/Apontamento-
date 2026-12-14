@@ -6,11 +6,29 @@ sem passar do papel para a planilha.
 
 ## Como abrir
 
-- **Pelo Claude:** abra o link da página publicada. As folhas ficam salvas na sua
-  conta e aparecem no celular e no computador.
-- **Direto no navegador:** abra o arquivo `index.html` desta pasta. As folhas ficam
-  salvas só naquele navegador; baixe a cópia de segurança de vez em quando
-  (aba **Ajustes**).
+- **Como app no celular e no tablet (recomendado):** abra o endereço do app
+  (GitHub Pages, veja abaixo) e instale:
+  - **Android:** no Chrome, toque em **Instalar o app** na faixa do topo, ou nos três
+    pontinhos (⋮) e em **Instalar app**.
+  - **iPhone/iPad:** no Safari, toque em Compartilhar e em **Adicionar à Tela de Início**.
+
+  Depois abra sempre pelo ícone **Justificativas**. O app funciona sem internet e as
+  folhas ficam salvas **no próprio aparelho**. Cada aparelho guarda as suas: para
+  levar as folhas do celular para o tablet (ou ao contrário), baixe a cópia de
+  segurança num deles (aba **Ajustes**) e use **Restaurar cópia** no outro. Folhas
+  dos mesmos dias são trocadas pelas da cópia.
+- **Pelo Claude:** abra o link da página publicada. Ali as folhas ficam salvas na sua
+  conta do Claude, separadas das do app.
+- **Direto no navegador:** abrir o arquivo `index.html` também funciona, salvando só
+  naquele navegador.
+
+### Publicar o app (uma vez só)
+
+No GitHub, em **Settings → Pages**, escolha **Deploy from a branch**, o ramo onde
+está o app e a pasta **/ (root)**. O app fica em
+`https://<usuário>.github.io/Apontamento-/justificativas/` (a raiz do site leva
+para lá). Ao mudar qualquer arquivo do app, aumente `VERSAO` em `sw.js` para os
+aparelhos baixarem a versão nova (ela entra na abertura seguinte).
 
 ## Uso no dia a dia
 
@@ -37,16 +55,19 @@ dos Ajustes). Linhas vazias saem em branco na impressão, como no modelo.
   Claude, a impressão direta é bloqueada, por isso o botão gera o PDF para você
   abrir e imprimir.
 - **Excel** gera a planilha com a mesma formatação do modelo (uma aba por dia).
+- **Enviar** (no app instalado) abre a tela de compartilhar com o PDF da folha, para
+  mandar pelo WhatsApp, e-mail ou salvar em Arquivos.
 - Na aba **Histórico**, escolha um período e baixe o Excel ou o PDF de todos os dias.
 
 ## Outras abas
 
 - **Histórico:** busca por nome ou justificativa, contagem por tipo e por pessoa, e
   atalho para abrir a folha de qualquer dia.
-- **Funcionários:** a lista com 238 pessoas veio do arquivo do app de controle.
+- **Funcionários:** a lista com 257 pessoas veio da aba "Base Consolidada" do
+  Controle de Funcionários de 26/11/2026.
   Corrija N° e função, adicione quem falta ou oculte quem saiu da obra. A tabela
   "Função pelo código da matrícula" define a função de todos com o mesmo código
-  (SO = Soldador, M = Montador…).
+  (SO = Soldador, MO = Montador…).
 - **Ajustes:** título da folha, nomes das assinaturas, quantidade de linhas, lista de
   justificativas prontas e cópia de segurança (baixar e restaurar).
 
@@ -59,3 +80,4 @@ dos Ajustes). Linhas vazias saem em branco na impressão, como no modelo.
 | `exportar.js` | Gera o PDF e o Excel iguais ao modelo, sem bibliotecas externas |
 | `modelo-xlsx.js` | Estilos e tema copiados do modelo, usados no Excel |
 | `funcionarios.js` | Lista de funcionários (matrícula e nome) e função de cada código |
+| `manifest.webmanifest`, `sw.js`, `icones/`, `fontes/` | O que faz a página virar app: nome, ícones, funcionamento sem internet e a fonte guardada no aparelho |

@@ -3,7 +3,7 @@
  *
  * A folha segue o MODELO_DE_JUSTIFICATIVA.xlsx. Cada dia é uma folha salva.
  * Aberto dentro do Claude, salva na sua conta (aparece em qualquer aparelho);
- * aberto direto no navegador, salva neste navegador.
+ * aberto direto no navegador ou instalado como app (celular/tablet), salva no aparelho.
  */
 (() => {
   'use strict';
@@ -370,7 +370,7 @@
     else if (pendentes > 0) { s = 'salvando'; t = 'Salvando…'; }
     else if (S.ultimoErro) { s = 'erro'; t = textoErro(S.ultimoErro.e); }
     else if (S.store.tipo === 'nuvem') { s = 'ok'; t = 'Salvo na sua conta'; }
-    else if (S.store.tipo === 'local') { s = 'ok'; t = 'Salvo neste navegador'; }
+    else if (S.store.tipo === 'local') { s = 'ok'; t = 'Salvo neste aparelho'; }
     else { s = 'erro'; t = 'Não está salvando'; }
     el.dataset.s = s;
     el.lastElementChild.textContent = t;
@@ -803,6 +803,7 @@
         return false;
       });
     }
+    if (IOS && podeCompartilhar(tipo)) return compartilhar(nome, dados, tipo);
     const url = URL.createObjectURL(new Blob([dados], { type: tipo }));
     const a = document.createElement('a');
     a.href = url;
@@ -815,6 +816,84 @@
   }
 
   const tituloArquivo = dia => 'Justificativas ' + brArq(dia);
+
+  /* ---- app instalado: enviar arquivo, instalar, funcionar sem internet ---- */
+
+  // No iPhone/iPad o app instalado não baixa arquivos direito: lá o arquivo sai pela tela de compartilhar.
+  const IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const INSTALADO = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+
+  function podeCompartilhar(tipo) {
+    try {
+      return !EM_CLAUDE && !!navigator.canShare && navigator.canShare({ files: [new File(['x'], 'teste.' + (tipo === MIME.pdf ? 'pdf' : 'txt'), { type: tipo })] });
+    } catch (e) { return false; }
+  }
+
+  function compartilhar(nome, dados, tipo) {
+    let p;
+    try { p = navigator.share({ files: [new File([dados], nome, { type: tipo })], title: nome }); } catch (e) { p = Promise.reject(e); }
+    return p.then(() => true, e => {
+      if (e && e.name === 'AbortError') return false; // a pessoa fechou a tela de compartilhar
+      console.error(e);
+      toast('Não foi possível enviar o arquivo. Tente o botão PDF.');
+      return false;
+    });
+  }
+
+  function enviarDia() {
+    if (!S.folha) { toast('Aguarde: a folha ainda está carregando.'); return; }
+    const nome = tituloArquivo(S.dia);
+    compartilhar(nome + '.pdf', window.JDExport.pdf([S.folha], S.cfg, nome), MIME.pdf);
+  }
+
+  let pedidoInstalar = null;
+  const CHAVE_FAIXA = 'jd:faixa-instalar-fechada';
+  function renderInstalar() {
+    const sec = $('#a-instalar'), txt = $('#a-instalar-txt'), btn = $('#a-instalar-btn');
+    if (EM_CLAUDE) { sec.hidden = true; return; }
+    sec.hidden = false;
+    btn.hidden = !pedidoInstalar;
+    const instalado = INSTALADO();
+    let t;
+    if (instalado) t = 'O app já está instalado neste aparelho. Ele abre pelo ícone "Justificativas" e funciona sem internet.';
+    else if (pedidoInstalar) t = 'Instale o app para abrir pelo ícone na tela inicial, em tela cheia e sem internet.';
+    else if (IOS) t = 'Para instalar no iPhone ou iPad: abra esta página no Safari, toque em Compartilhar (o quadrado com a seta para cima) e depois em "Adicionar à Tela de Início". Depois use sempre o ícone: as folhas ficam guardadas nele.';
+    else t = 'Para instalar no Android: abra esta página no Chrome, toque nos três pontinhos (⋮) e depois em "Instalar app" ou "Adicionar à tela inicial". Depois use sempre o ícone.';
+    txt.textContent = t;
+    let fechada = false;
+    try { fechada = localStorage.getItem(CHAVE_FAIXA) === '1'; } catch (e) { /* sem armazenamento */ }
+    $('#faixa-instalar').hidden = instalado || fechada;
+    $('#faixa-instalar-txt').textContent = t;
+    $('#faixa-instalar-btn').hidden = !pedidoInstalar;
+  }
+
+  function prepararApp() {
+    $('.claude-acoes').hidden = true;
+    if (podeCompartilhar(MIME.pdf)) $('#btn-enviar').hidden = false;
+    window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); pedidoInstalar = e; renderInstalar(); });
+    window.addEventListener('appinstalled', () => { pedidoInstalar = null; renderInstalar(); toast('App instalado. Abra pelo ícone "Justificativas".'); });
+    const instalar = async () => {
+      const e = pedidoInstalar;
+      if (!e) return;
+      pedidoInstalar = null;
+      try { await e.prompt(); await e.userChoice; } catch (err) { console.error(err); }
+      renderInstalar();
+    };
+    $('#a-instalar-btn').addEventListener('click', instalar);
+    $('#faixa-instalar-btn').addEventListener('click', instalar);
+    $('#faixa-instalar-fechar').addEventListener('click', () => {
+      try { localStorage.setItem(CHAVE_FAIXA, '1'); } catch (e) { /* sem armazenamento */ }
+      $('#faixa-instalar').hidden = true;
+      toast('Para instalar depois, veja em Ajustes.');
+    });
+    renderInstalar();
+    // pede ao aparelho para não apagar os dados quando faltar espaço
+    if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+    const seguro = location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+    if ('serviceWorker' in navigator && seguro) {
+      navigator.serviceWorker.register('sw.js').catch(e => console.error('modo sem internet indisponível', e));
+    }
+  }
 
   function exportarDia(tipo) {
     if (!S.folha) { toast('Aguarde: a folha ainda está carregando.'); return; }
@@ -1032,7 +1111,7 @@
       : S.store.tipo === 'nuvem'
         ? 'As folhas ficam salvas na sua conta do Claude, junto desta página. Abrindo esta página com a mesma conta, no celular ou no computador, você vê as mesmas folhas. Mesmo que você compartilhe a página, só você vê os seus dados.'
         : S.store.tipo === 'local'
-          ? 'As folhas ficam salvas neste navegador, neste aparelho. Se os dados do navegador forem apagados ou você trocar de aparelho, elas não vão junto: baixe a cópia de segurança de vez em quando.'
+          ? 'As folhas ficam salvas neste aparelho, sem precisar de internet. Cada aparelho guarda as suas: o que você lança no celular não aparece no tablet. Para levar as folhas de um para o outro, baixe a cópia de segurança num deles e use "Restaurar cópia" no outro (as folhas dos mesmos dias são trocadas pelas da cópia). Se o app for desinstalado ou os dados do navegador forem apagados, as folhas vão junto: baixe a cópia de segurança de vez em quando.'
           : 'Este navegador não deixa salvar dados: as folhas somem ao fechar a página. Baixe o Excel ou a cópia de segurança antes de sair.';
     $('#a-onde').textContent = onde;
   }
@@ -1110,6 +1189,7 @@
     $('#btn-imprimir').addEventListener('click', imprimir);
     $('#btn-pdf').addEventListener('click', () => exportarDia('pdf'));
     $('#btn-excel').addEventListener('click', () => exportarDia('xlsx'));
+    $('#btn-enviar').addEventListener('click', enviarDia);
     $('#btn-add').addEventListener('click', () => abrirEditor(S.folha ? S.folha.itens.length : 0));
     $('#btn-add-cel').addEventListener('click', () => abrirEditor(S.folha ? S.folha.itens.length : 0));
     $('#btn-ordenar').addEventListener('click', ordenar);
@@ -1313,6 +1393,7 @@
         mostrarAvisoGeral('Nesta visualização não dá para salvar na sua conta: as folhas ficam só neste navegador. Entre na sua conta do Claude para salvar na nuvem.');
       }
     } else {
+      prepararApp();
       store = criarLocal();
     }
     S.store = store;
