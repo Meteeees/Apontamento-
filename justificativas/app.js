@@ -51,8 +51,10 @@
 
   const BASE = (window.JD_FUNCIONARIOS || []).map(([id, nome]) => ({ id: String(id), nome: String(nome) }));
   const MAPA_BASE = window.JD_FUNCOES_POR_CODIGO || {};
-  const codigoDe = id => { const m = /^\D+/.exec(id); return m ? m[0] : ''; };
-  const numeroDe = id => { const m = /(\d+)$/.exec(id); return m ? String(parseInt(m[1], 10)).padStart(2, '0') : ''; };
+  // "BC#2" = código BC sem número no controle (o "#2" só deixa o código único).
+  const codigoDe = id => { const m = /^[^\d#]+/.exec(id); return m ? m[0] : ''; };
+  const numeroDe = id => { const m = /^[^#]*?(\d+)$/.exec(id); return m ? String(parseInt(m[1], 10)).padStart(2, '0') : ''; };
+  const idVis = id => String(id).replace(/#.*$/, '');
 
   /* ===================== estado ===================== */
 
@@ -601,7 +603,7 @@
     if (sel.novo) return 'Novo funcionário: entra na lista ao salvar';
     const f = porId(sel.id);
     if (!f) return 'Não está na lista de funcionários';
-    return [f.funcao, f.num ? 'N° ' + f.num : '', f.novo ? '' : f.id].filter(Boolean).join(' · ');
+    return [f.funcao, f.num ? 'N° ' + f.num : '', f.novo ? '' : idVis(f.id)].filter(Boolean).join(' · ');
   }
 
   function mostrarEscolhido() {
@@ -632,7 +634,7 @@
     ED.ativo = ED.opcoes.length ? 0 : -1;
     $('#ed-lista').innerHTML = ED.opcoes.map((op, k) => op.tipo === 'func'
       ? '<li role="option" id="op-' + k + '" data-k="' + k + '"><strong>' + esc(op.f.nome) + '</strong><small>' +
-        esc([op.f.funcao || 'função não definida', op.f.num ? 'N° ' + op.f.num : '', op.f.novo ? '' : op.f.id].filter(Boolean).join(' · ')) + '</small></li>'
+        esc([op.f.funcao || 'função não definida', op.f.num ? 'N° ' + op.f.num : '', op.f.novo ? '' : idVis(op.f.id)].filter(Boolean).join(' · ')) + '</small></li>'
       : '<li role="option" class="novo" id="op-' + k + '" data-k="' + k + '"><strong>+ Adicionar “' + esc(op.nome) +
         '” como novo funcionário</strong><small>' + (res.length ? 'Se não for nenhum dos nomes acima' : 'Ninguém com esse nome na lista') + '</small></li>'
     ).join('');
@@ -962,7 +964,7 @@
       '<td class="cheia"><strong>' + esc(f.nome) + '</strong>' + (f.novo ? ' <small>(incluído aqui)</small>' : '') + '</td>' +
       '<td><input class="num" data-campo="num" value="' + esc(f.num) + '" aria-label="N° de ' + esc(f.nome) + '" inputmode="numeric"></td>' +
       '<td><input data-campo="funcao" list="dl-funcoes" value="' + esc(f.funcao) + '" placeholder="definir função" aria-label="Função de ' + esc(f.nome) + '"></td>' +
-      '<td>' + esc(f.novo ? '—' : f.id) + '</td>' +
+      '<td>' + esc(f.novo ? '—' : idVis(f.id)) + '</td>' +
       '<td><button class="b leve" data-acao="' + (f.oculto ? 'mostrar' : 'ocultar') + '">' + (f.oculto ? 'Mostrar' : 'Ocultar') + '</button></td></tr>'
     ).join('') || '<tr><td colspan="5" class="vazio">Ninguém encontrado.</td></tr>';
     $('#f-mais').innerHTML = vis.length > S.fLimite
