@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Justificativas diárias</title>
+<meta name="claude:search" content="Ferramenta de apontamento de obra para lançar as justificativas diárias de ponto, como falta, folga, atraso e esquecimento de batida, numa folha igual ao modelo em papel. Escolhe-se o funcionário pela busca, a função, a data, os horários de entrada e saída e uma justificativa pronta ou personalizada; a folha sai para imprimir em PDF ou para o Excel e fica salva por dia. Parece uma folha de ponto ou planilha de justificativas com histórico.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&display=swap">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#fff,#0e0e0e);--ink:light-dark(#111,#f2f2f2);--cinza:light-dark(#666,#a3a3a3);
+--linha:light-dark(#d6d6d6,#333);--suave:light-dark(#f3f3f3,#1b1b1b);--verm:#e4002b;
+--verm-txt:light-dark(#c4001f,#ff5c76)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Archivo",system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;overflow-x:clip}
+body::before{content:"";display:block;height:8px;background:var(--ink)}
+button,input,select,textarea{font:inherit;color:inherit}
+h1,h2,h3{margin:0;line-height:1.1}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+:focus-visible{outline:3px solid var(--verm);outline-offset:2px}
+[hidden]{display:none!important}
+
+/* ---------- topo ---------- */
+.topo{display:flex;flex-wrap:wrap;align-items:center;gap:4px 20px;padding:8px clamp(16px,3vw,32px) 0;border-bottom:1px solid var(--linha)}
+.marca{font-weight:800;font-stretch:112%;font-size:19px;letter-spacing:-.01em;margin-right:auto;padding:10px 0}
+.abas{display:flex;gap:2px;overflow-x:auto;order:3;width:100%}
+.abas button{flex:none;background:none;border:0;border-bottom:3px solid transparent;padding:10px 12px;min-height:44px;font-weight:700;color:var(--cinza);cursor:pointer}
+.abas button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--verm)}
+.estado{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--cinza);padding:10px 0}
+.estado i{width:9px;height:9px;border-radius:50%;background:var(--cinza);flex:none}
+.estado[data-s=ok] i{background:var(--ink)}
+.estado[data-s=erro]{color:var(--verm-txt);font-weight:700}
+.estado[data-s=erro] i{background:var(--verm)}
+.estado[data-s=salvando] i{animation:pulsa .8s ease-in-out infinite alternate}
+@keyframes pulsa{to{opacity:.2}}
+.claude-acoes{display:flex;align-items:center;gap:8px}
+@media (min-width:900px){.abas{order:0;width:auto}.topo{padding-top:0}}
+
+/* ---------- faixa do dia ---------- */
+.dia{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 20px;align-items:end;padding:18px clamp(16px,3vw,32px) 18px;border-bottom:3px solid var(--ink)}
+.dia-num{font-weight:800;font-stretch:112%;font-size:clamp(64px,10vw,112px);line-height:.8;letter-spacing:-.05em;font-variant-numeric:tabular-nums}
+.dia-sem{font-weight:800;font-stretch:112%;font-size:clamp(22px,3vw,34px);line-height:1.05}
+.dia-mes{color:var(--cinza)}
+.dia-mes b{color:var(--ink)}
+.dia-nav{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.dia-nav input{width:auto;min-width:0}
+.dia-acoes{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+@media (min-width:1100px){.dia{grid-template-columns:auto minmax(0,1fr) auto}.dia-acoes{grid-column:auto;justify-content:flex-end}}
+
+/* ---------- botões e campos ---------- */
+.b{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0 16px;border:1.5px solid var(--ink);background:var(--bg);color:var(--ink);font-weight:700;cursor:pointer;border-radius:0;text-decoration:none;white-space:nowrap}
+.b:hover{background:var(--suave)}
+.b.pri{background:var(--verm);border-color:var(--verm);color:#fff}
+.b.pri:hover{background:#c4001f}
+.b.leve{border-color:var(--linha)}
+.b.perigo{border-color:var(--verm);color:var(--verm-txt)}
+.b.icone{width:44px;padding:0;font-size:22px}
+.b:disabled{opacity:.4;cursor:not-allowed}
+.linhas{display:inline-flex;align-items:stretch;border:1.5px solid var(--ink);min-height:44px}
+.linhas span{display:flex;align-items:center;padding:0 12px;font-weight:700}
+.linhas button{width:44px;border:0;border-left:1.5px solid var(--ink);background:none;font-size:22px;font-weight:700;cursor:pointer}
+.linhas button:disabled{opacity:.35;cursor:not-allowed}
+.linhas output{display:flex;align-items:center;justify-content:center;min-width:48px;font-weight:800;font-variant-numeric:tabular-nums;border-left:1.5px solid var(--ink)}
+input,textarea,select{width:100%;min-height:44px;padding:9px 12px;font-size:16px;border:1.5px solid var(--ink);background:var(--bg);border-radius:0}
+textarea{resize:vertical;min-height:72px;line-height:1.4}
+input[type=date],input[type=time]{min-width:0}
+label,.rot{display:block;font-weight:700;font-size:14px;margin-bottom:6px}
+
+/* ---------- área principal ---------- */
+main{padding:24px clamp(16px,3vw,32px) 64px;max-width:1500px;margin:0 auto}
+.aviso-geral{border:1.5px solid var(--verm);color:var(--verm-txt);padding:10px 14px;margin:0 0 16px;font-weight:600}
+.carregando{color:var(--cinza);padding:40px 0;text-align:center}
+
+/* ---------- a folha (igual ao modelo) ---------- */
+.papel{--u:calc(100cqw / 843);background:#fff;color:#000;padding:clamp(18px,3.5%,44px) clamp(12px,2.2%,28px) clamp(24px,4%,48px);box-shadow:0 1px 2px light-dark(rgba(0,0,0,.12),rgba(0,0,0,.6)),0 14px 40px light-dark(rgba(0,0,0,.08),rgba(0,0,0,.55));container-type:inline-size}
+.p-titulo{width:94.31%;height:calc(16.2 * var(--u));border:max(1.5px,calc(1.5 * var(--u))) solid #000;display:flex;align-items:center;justify-content:center;font:700 calc(12 * var(--u))/1 "Aptos Narrow","Arial Narrow","Archivo",sans-serif;font-stretch:84%;white-space:nowrap;overflow:hidden;margin-bottom:calc(15.6 * var(--u))}
+.p-grade{width:94.31%;border-collapse:collapse;table-layout:fixed}
+.p-grade th{height:calc(15.75 * var(--u));border:1px solid #000;padding:0 calc(1 * var(--u));font:700 calc(12 * var(--u))/1 "Aptos Narrow","Arial Narrow","Archivo",sans-serif;font-stretch:72%;letter-spacing:-.01em;text-align:center;white-space:nowrap;overflow:hidden}
+.p-grade td{height:calc(15.6 * var(--u));border:1px solid #000;padding:calc(1 * var(--u)) calc(2.25 * var(--u));font:400 calc(10 * var(--u))/1.15 Arial,"Liberation Sans",Helvetica,"Archivo",sans-serif;text-align:center;vertical-align:middle;overflow-wrap:anywhere}
+.p-grade col.c1{width:28.49%}.p-grade col.c2{width:4.72%}.p-grade col.c3{width:14.06%}.p-grade col.c4{width:8.4%}
+.p-grade col.c5{width:6.42%}.p-grade col.c6{width:4.72%}.p-grade col.c7{width:33.19%}
+.p-assin{position:relative;height:calc(35.4 * var(--u));margin-top:calc(21 * var(--u));font:400 calc(16 * var(--u))/1 "Aptos Narrow","Arial Narrow","Archivo",sans-serif;font-stretch:84%}
+.p-assin div{position:absolute;top:0;height:100%}
+.p-assin .a1{left:0;width:26.87%}
+.p-assin .a2{left:62.99%;width:37.01%}
+.p-assin i{position:absolute;left:0;right:0;top:calc(14.4 * var(--u));border-top:1px solid #000}
+.p-assin span{position:absolute;left:calc(29 * var(--u));bottom:calc(3.5 * var(--u));white-space:nowrap}
+@media screen{
+  .p-grade tbody tr{cursor:pointer}
+  .p-grade tbody tr:hover td{background:#fff1f3}
+  .p-grade tbody tr:focus-visible{outline:3px solid var(--verm);outline-offset:-3px}
+  .p-grade tr.vazia:hover td:first-child::before{content:"+ preencher esta linha";color:#c4001f;font-weight:700}
+}
+.folha-rodape{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin-top:16px;color:var(--cinza)}
+.folha-rodape .resumo{margin-right:auto}
+.so-celular{display:none}
+
+/* celular: cada linha vira um cartão; a impressão continua igual ao modelo */
+@media screen and (max-width:700px){
+  .papel{container-type:normal;padding:0;background:none;color:var(--ink);box-shadow:none}
+  .p-titulo{width:auto;height:auto;border:0;justify-content:flex-start;white-space:normal;font:700 13px/1.3 "Archivo",sans-serif;color:var(--cinza);margin:0 0 10px}
+  .p-grade,.p-grade tbody{display:block;width:auto}
+  .p-grade thead,.p-grade colgroup{display:none}
+  .p-grade tr{display:flex;flex-wrap:wrap;gap:2px 14px;padding:12px 14px;margin-bottom:10px;border:1.5px solid var(--ink);background:var(--bg)}
+  .p-grade tbody tr:hover td{background:none}
+  .p-grade td{display:block;height:auto;border:0;padding:0;font:15px/1.4 "Archivo",sans-serif;text-align:left;color:var(--ink)}
+  .p-grade td:empty{display:none}
+  .p-grade td:nth-child(1){flex-basis:100%;font-weight:800;font-size:17px}
+  .p-grade td:nth-child(n+2):nth-child(-n+6){color:var(--cinza);font-size:14px}
+  .p-grade td:nth-child(2)::before{content:"N° "}
+  .p-grade td:nth-child(5)::before{content:"Entrada "}
+  .p-grade td:nth-child(6)::before{content:"Saída "}
+  .p-grade td:nth-child(7){flex-basis:100%;font-weight:700;margin-top:2px}
+  .p-grade tr.vazia{display:none}
+  .p-assin{display:none}
+  .so-celular{display:block}
+  .add-celular{width:100%;margin:0 0 12px;min-height:52px;font-size:17px}
+  /* faixa do dia: número ao lado do dia da semana; navegação e ações embaixo */
+  .dia{align-items:center;gap:2px 14px}
+  .dia > div:nth-child(2){display:contents}
+  .dia-num{grid-row:1/span 2}
+  .dia-sem{align-self:end}
+  .dia-mes{align-self:start}
+  .dia-nav,.dia-acoes{grid-column:1/-1}
+  .dia-nav input{flex:1 1 150px;width:auto}
+  #btn-add{display:none}
+}
+@media (max-width:600px){
+  .topo{gap:0 12px}
+  .marca{font-size:17px}
+  .estado{font-size:13px}
+  .abas{gap:0}
+  .abas button{padding:10px 9px}
+}
+
+/* ---------- impressão (fora do Claude) ---------- */
+@page{size:A4 landscape;margin:.75in .25in}
+@media print{
+  body{background:#fff;color:#000}
+  body::before,.topo,.dia,.folha-rodape,.toast,.aviso-geral,.so-celular,.carregando,dialog,.aba:not(#aba-folha){display:none!important}
+  #aba-folha{display:block!important}
+  main{padding:0;max-width:none}
+  .papel{box-shadow:none;padding:0}
+  .p-titulo{border-width:1.2pt}
+  .p-grade th,.p-grade td{border-width:.6pt}
+  .p-assin i{border-top-width:.6pt}
+  .p-grade tr,.p-assin{break-inside:avoid}
+}
+
+/* ---------- editor da linha ---------- */
+dialog{border:0;padding:0;width:min(680px,calc(100vw - 24px));max-height:min(94vh,940px);background:var(--bg);color:var(--ink);box-shadow:0 24px 70px rgba(0,0,0,.4)}
+dialog::backdrop{background:rgba(0,0,0,.5)}
+dialog form{display:flex;flex-direction:column;max-height:inherit}
+.ed-cab{display:flex;align-items:center;gap:12px;padding:14px 20px 6px;border-top:8px solid var(--ink)}
+.ed-cab h2{font-weight:800;font-stretch:112%;font-size:26px;margin-right:auto}
+.ed-corpo{flex:1;overflow:auto;padding:4px 20px 8px}
+.ed-rod{display:flex;flex-wrap:wrap;gap:8px;padding:12px 20px 16px;border-top:1px solid var(--linha)}
+.ed-rod .esp{flex:1}
+.campo{margin:14px 0}
+.duas{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2.2fr);gap:12px}
+.duas.iguais{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.chip{min-height:40px;padding:6px 12px;border:1.5px solid var(--linha);background:var(--bg);font-weight:700;font-size:14px;cursor:pointer;text-align:left}
+.chip:hover{border-color:var(--ink)}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chip.rec{border-style:dashed}
+.busca{position:relative}
+.lista{list-style:none;margin:0;padding:0;border:1.5px solid var(--ink);border-top:0;max-height:min(320px,40vh);overflow:auto}
+.lista:empty{display:none}
+.lista li{padding:9px 12px;cursor:pointer;border-top:1px solid var(--linha)}
+.lista li:first-child{border-top:0}
+.lista li[aria-selected=true],.lista li:hover{background:var(--suave);box-shadow:inset 4px 0 0 var(--verm)}
+.lista strong{display:block;font-weight:700}
+.lista small{color:var(--cinza);font-size:14px}
+.lista .novo strong{color:var(--verm-txt)}
+.escolhido{display:flex;align-items:center;gap:12px;padding:10px 12px;border:1.5px solid var(--ink);background:var(--suave)}
+.escolhido div{flex:1}
+.escolhido strong{display:block;font-size:17px}
+.escolhido small{color:var(--cinza)}
+.hora{display:flex;gap:6px}
+.hora input{flex:1}
+.hora .b{padding:0 10px;font-size:14px}
+.destaque{animation:destaca 1.4s ease-out}
+@keyframes destaca{0%,40%{box-shadow:0 0 0 4px var(--verm)}100%{box-shadow:0 0 0 0 transparent}}
+.aviso{color:var(--verm-txt);font-weight:700;margin:6px 0 0;min-height:1.5em}
+@media (max-width:700px){
+  dialog{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;margin:0}
+  .ed-rod .b{flex:1 1 40%;white-space:normal;line-height:1.15;padding:6px 10px}
+  .ed-rod .esp{display:none}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* ---------- histórico, funcionários, ajustes ---------- */
+.sec-cab{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin-bottom:18px}
+.sec-cab h2{font-weight:800;font-stretch:112%;font-size:clamp(28px,4vw,44px);margin-right:auto;letter-spacing:-.02em}
+.filtros{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-bottom:18px}
+.filtros > div{flex:1 1 200px}
+.grade-2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:28px;margin-bottom:28px}
+.bloco{border-top:3px solid var(--ink);padding-top:12px}
+.bloco h3{font-weight:800;font-size:18px;margin-bottom:10px}
+.barras{list-style:none;margin:0;padding:0}
+.barras li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;margin-bottom:8px;font-size:15px}
+.barras .barra{grid-column:1/-1;height:8px;background:var(--suave)}
+.barras .barra i{display:block;height:100%;background:var(--ink)}
+.barras li:first-child .barra i{background:var(--verm)}
+.barras b{font-variant-numeric:tabular-nums}
+.vazio{color:var(--cinza);padding:12px 0}
+.dias{list-style:none;margin:0;padding:0}
+.dias > li{border-top:1.5px solid var(--ink);padding:12px 0 14px}
+.dias .cab-dia{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline;margin-bottom:6px}
+.dias .cab-dia strong{font-weight:800;font-size:18px}
+.dias .cab-dia span{color:var(--cinza)}
+.dias .cab-dia .b{margin-left:auto;min-height:38px}
+.dias ul{list-style:none;margin:0;padding:0}
+.dias ul li{padding:3px 0;font-size:15px}
+.dias ul li em{font-style:normal;font-weight:700}
+.dias ul li small{color:var(--cinza)}
+.tabela{width:100%;border-collapse:collapse;font-size:15px}
+.tabela th{text-align:left;font-size:13px;color:var(--cinza);font-weight:700;padding:6px 8px;border-bottom:1.5px solid var(--ink)}
+.tabela td{padding:6px 8px;border-bottom:1px solid var(--linha);vertical-align:middle}
+.tabela input{min-height:40px;padding:6px 8px;font-size:15px;border-color:var(--linha)}
+.tabela input:focus{border-color:var(--ink)}
+.tabela .num{width:5.5em}
+.tabela tr.oculto td{opacity:.5}
+.scroll{overflow-x:auto}
+.lista-presets{list-style:none;margin:0 0 10px;padding:0}
+.lista-presets li{display:flex;gap:6px;margin-bottom:6px}
+.lista-presets .b{min-height:44px}
+.linha-form{display:flex;flex-wrap:wrap;gap:8px;align-items:end}
+.linha-form > div{flex:1 1 160px}
+.nota{color:var(--cinza);font-size:15px;max-width:70ch}
+.ajustes{max-width:860px}
+.ajustes section{border-top:3px solid var(--ink);padding:14px 0 22px}
+.ajustes h3{font-weight:800;font-size:20px;margin-bottom:12px}
+@media (max-width:600px){
+  .tabela.stack thead{display:none}
+  .tabela.stack tr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px;padding:10px 0;border-bottom:1px solid var(--linha)}
+  .tabela.stack td{border:0;padding:0}
+  .tabela.stack td.cheia{grid-column:1/-1}
+  .tabela .num{width:100%}
+}
+
+/* ---------- aviso rápido ---------- */
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:60;display:flex;gap:16px;align-items:center;max-width:calc(100vw - 24px);padding:12px 16px;background:var(--ink);color:var(--bg);font-weight:600;box-shadow:0 10px 30px rgba(0,0,0,.3)}
+.toast button{background:none;border:0;color:inherit;font-weight:800;text-decoration:underline;min-height:36px;cursor:pointer;padding:0 4px}
+</style>
+</head>
+<body>
+<header class="topo">
+  <div class="marca">Justificativas diárias</div>
+  <nav class="abas" role="tablist" aria-label="Seções">
+    <button role="tab" id="t-folha" aria-controls="aba-folha" aria-selected="true">Folha do dia</button>
+    <button role="tab" id="t-historico" aria-controls="aba-historico" aria-selected="false">Histórico</button>
+    <button role="tab" id="t-funcionarios" aria-controls="aba-funcionarios" aria-selected="false">Funcionários</button>
+    <button role="tab" id="t-ajustes" aria-controls="aba-ajustes" aria-selected="false">Ajustes</button>
+  </nav>
+  <div class="estado" id="estado" data-s="carregando" role="status" aria-live="polite"><i></i><span>Carregando…</span></div>
+  <div class="claude-acoes"><claude-comment></claude-comment><claude-share></claude-share></div>
+</header>
+
+<section class="dia" aria-label="Dia da folha">
+  <div class="dia-num" id="dia-num">–</div>
+  <div>
+    <div class="dia-sem" id="dia-sem">&nbsp;</div>
+    <div class="dia-mes" id="dia-mes">&nbsp;</div>
+    <div class="dia-nav">
+      <button class="b icone" id="dia-ant" aria-label="Dia anterior">‹</button>
+      <button class="b" id="dia-hoje">Hoje</button>
+      <button class="b icone" id="dia-prox" aria-label="Próximo dia">›</button>
+      <label class="sr" for="dia-input">Escolher a data da folha</label>
+      <input type="date" id="dia-input" class="b">
+    </div>
+  </div>
+  <div class="dia-acoes">
+    <div class="linhas" role="group" aria-label="Quantidade de linhas da folha">
+      <span>Linhas</span>
+      <button id="lin-menos" aria-label="Menos uma linha">−</button>
+      <output id="lin-qtd" aria-live="polite">12</output>
+      <button id="lin-mais" aria-label="Mais uma linha">+</button>
+    </div>
+    <button class="b" id="btn-imprimir">Imprimir</button>
+    <button class="b" id="btn-pdf">PDF</button>
+    <button class="b" id="btn-excel">Excel</button>
+    <button class="b pri" id="btn-add">+ Adicionar justificativa</button>
+  </div>
+</section>
+
+<main>
+  <p class="aviso-geral" id="aviso-geral" hidden></p>
+
+  <section class="aba" id="aba-folha" role="tabpanel" aria-labelledby="t-folha">
+    <button class="b pri add-celular so-celular" id="btn-add-cel">+ Adicionar justificativa</button>
+    <div class="papel" id="papel">
+      <div class="p-titulo" id="p-titulo"></div>
+      <table class="p-grade" id="p-grade">
+        <colgroup><col class="c1"><col class="c2"><col class="c3"><col class="c4"><col class="c5"><col class="c6"><col class="c7"></colgroup>
+        <thead><tr><th>NOME</th><th>N°</th><th>FUNÇÃO</th><th>DATA</th><th>ENTRADA</th><th>SAIDA</th><th>JUSTIFICATIVA</th></tr></thead>
+        <tbody id="p-linhas"></tbody>
+      </table>
+      <div class="p-assin" id="p-assin"><div class="a1"><i></i><span></span></div><div class="a2"><i></i><span></span></div></div>
+    </div>
+    <p class="carregando" id="folha-carregando" hidden>Carregando a folha…</p>
+    <div class="folha-rodape">
+      <span class="resumo" id="folha-resumo"></span>
+      <button class="b leve" id="btn-ordenar">Ordenar por nome</button>
+      <button class="b leve" id="btn-copiar">Copiar linhas do dia anterior</button>
+    </div>
+  </section>
+
+  <section class="aba" id="aba-historico" role="tabpanel" aria-labelledby="t-historico" hidden>
+    <div class="sec-cab">
+      <h2>Histórico</h2>
+      <button class="b" id="h-excel">Excel do período</button>
+      <button class="b" id="h-pdf">PDF do período</button>
+    </div>
+    <div class="filtros">
+      <div><label for="h-de">De</label><input type="date" id="h-de"></div>
+      <div><label for="h-ate">Até</label><input type="date" id="h-ate"></div>
+      <div style="flex:2 1 260px"><label for="h-busca">Buscar funcionário ou justificativa</label><input type="search" id="h-busca" placeholder="Ex.: leonardo, falta, atestado"></div>
+    </div>
+    <div class="grade-2">
+      <div class="bloco"><h3>Por justificativa</h3><ul class="barras" id="h-tipos"></ul></div>
+      <div class="bloco"><h3>Funcionários com mais justificativas</h3><ul class="barras" id="h-pessoas"></ul></div>
+    </div>
+    <ul class="dias" id="h-dias"></ul>
+  </section>
+
+  <section class="aba" id="aba-funcionarios" role="tabpanel" aria-labelledby="t-funcionarios" hidden>
+    <div class="sec-cab"><h2>Funcionários</h2><span class="nota" id="f-total"></span></div>
+    <div class="bloco" style="margin-bottom:24px">
+      <h3>Adicionar funcionário</h3>
+      <form class="linha-form" id="f-novo" autocomplete="off">
+        <div style="flex:3 1 260px"><label for="f-nome">Nome</label><input id="f-nome" required></div>
+        <div style="flex:1 1 90px"><label for="f-num">N°</label><input id="f-num" inputmode="numeric"></div>
+        <div style="flex:2 1 180px"><label for="f-funcao">Função</label><input id="f-funcao" list="dl-funcoes"></div>
+        <button class="b pri" type="submit">Adicionar</button>
+      </form>
+    </div>
+    <div class="filtros">
+      <div style="flex:3 1 260px"><label for="f-busca">Buscar</label><input type="search" id="f-busca" placeholder="Nome, código, nº ou função"></div>
+      <label style="flex:0 0 auto;display:flex;gap:8px;align-items:center;min-height:44px;font-weight:600"><input type="checkbox" id="f-ocultos" style="width:22px;min-height:22px"> Mostrar quem foi ocultado</label>
+    </div>
+    <div class="scroll"><table class="tabela stack" id="f-tabela">
+      <thead><tr><th>Nome</th><th>N°</th><th>Função</th><th>Código</th><th></th></tr></thead>
+      <tbody></tbody>
+    </table></div>
+    <p class="nota" id="f-mais"></p>
+    <div class="bloco" style="margin-top:32px">
+      <h3>Função pelo código da matrícula</h3>
+      <p class="nota">O código é a parte em letras da matrícula (SO039 → SO, N° 39). A função aqui vale para todos com o mesmo código, a não ser que você mude a função da pessoa na lista acima.</p>
+      <div class="scroll"><table class="tabela" id="f-codigos"><thead><tr><th>Código</th><th>Função</th><th>Pessoas</th></tr></thead><tbody></tbody></table></div>
+    </div>
+  </section>
+
+  <section class="aba ajustes" id="aba-ajustes" role="tabpanel" aria-labelledby="t-ajustes" hidden>
+    <div class="sec-cab"><h2>Ajustes</h2></div>
+    <section>
+      <h3>Cabeçalho e assinaturas da folha</h3>
+      <div class="campo"><label for="a-titulo">Título da folha</label><input id="a-titulo"></div>
+      <div class="duas iguais">
+        <div class="campo"><label for="a-ass1">Assinatura da esquerda</label><input id="a-ass1"></div>
+        <div class="campo"><label for="a-ass2">Assinatura da direita</label><input id="a-ass2"></div>
+      </div>
+      <div class="campo" style="max-width:220px"><label for="a-linhas">Linhas numa folha nova</label><input id="a-linhas" type="number" min="1" max="200" inputmode="numeric"></div>
+    </section>
+    <section>
+      <h3>Justificativas prontas</h3>
+      <p class="nota">Aparecem como botões ao preencher uma linha. A ordem daqui é a ordem dos botões.</p>
+      <ul class="lista-presets" id="a-presets"></ul>
+      <form class="linha-form" id="a-novo-preset" autocomplete="off">
+        <div><label for="a-preset">Nova opção</label><input id="a-preset" placeholder="Ex.: LIBERADO PELO ENCARREGADO"></div>
+        <button class="b" type="submit">Adicionar opção</button>
+      </form>
+    </section>
+    <section>
+      <h3>Onde ficam salvas</h3>
+      <p class="nota" id="a-onde"></p>
+      <div class="linha-form" style="margin-top:12px">
+        <button class="b" id="a-backup">Baixar cópia de segurança</button>
+        <label class="b" for="a-restaurar" style="margin:0">Restaurar cópia…</label>
+        <input type="file" id="a-restaurar" accept=".json,application/json" class="sr">
+      </div>
+      <p class="nota" id="a-restaurar-info"></p>
+    </section>
+  </section>
+</main>
+
+<dialog id="ed" aria-labelledby="ed-titulo">
+  <form id="ed-form" novalidate autocomplete="off">
+    <div class="ed-cab">
+      <h2 id="ed-titulo">Linha 1</h2>
+      <button type="button" class="b icone leve" data-fechar aria-label="Fechar">✕</button>
+    </div>
+    <div class="ed-corpo">
+      <div class="campo">
+        <label for="ed-busca" id="ed-rot-func">Funcionário</label>
+        <div class="escolhido" id="ed-escolhido" hidden>
+          <div><strong id="ed-nome"></strong><small id="ed-info"></small></div>
+          <button type="button" class="b" id="ed-trocar">Trocar</button>
+        </div>
+        <div class="busca" id="ed-busca-box">
+          <input id="ed-busca" type="search" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="ed-lista" spellcheck="false" placeholder="Digite o nome, o código ou o nº">
+          <ul class="lista" id="ed-lista" role="listbox" aria-labelledby="ed-rot-func"></ul>
+        </div>
+      </div>
+      <div class="duas">
+        <div class="campo"><label for="ed-num">N°</label><input id="ed-num" inputmode="numeric"></div>
+        <div class="campo"><label for="ed-funcao">Função</label><input id="ed-funcao" list="dl-funcoes"></div>
+      </div>
+      <div class="campo">
+        <label for="ed-data">Data da ocorrência</label>
+        <div class="chips" id="ed-datas"></div>
+        <input id="ed-data" type="date">
+      </div>
+      <div class="duas iguais">
+        <div class="campo"><label for="ed-ent">Entrada</label><div class="hora"><input id="ed-ent" type="time"><button type="button" class="b leve" data-limpa="ed-ent">Sem horário</button></div></div>
+        <div class="campo"><label for="ed-sai">Saída</label><div class="hora"><input id="ed-sai" type="time"><button type="button" class="b leve" data-limpa="ed-sai">Sem horário</button></div></div>
+      </div>
+      <div class="campo">
+        <label for="ed-just">Justificativa</label>
+        <div class="chips" id="ed-presets"></div>
+        <textarea id="ed-just" rows="2" placeholder="Toque numa opção acima ou escreva aqui (personalizado)"></textarea>
+      </div>
+      <p class="aviso" id="ed-aviso" role="status" aria-live="polite"></p>
+    </div>
+    <div class="ed-rod">
+      <button type="button" class="b perigo" id="ed-apagar">Apagar linha</button>
+      <span class="esp"></span>
+      <button type="button" class="b" data-fechar>Cancelar</button>
+      <button type="button" class="b" id="ed-outra">Salvar e adicionar outra</button>
+      <button type="submit" class="b pri" id="ed-salvar">Salvar</button>
+    </div>
+  </form>
+</dialog>
+
+<datalist id="dl-funcoes"></datalist>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden><span id="toast-txt"></span><button type="button" id="toast-acao" hidden></button></div>
+
+<script src="funcionarios.js"></script>
+<script src="modelo-xlsx.js"></script>
+<script src="exportar.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
