@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#141416">
+<meta name="description" content="Escolha uma imagem, ela aparece transparente por cima da câmera e você desenha no papel seguindo as linhas.">
+<title>Decalque</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/svg+xml" href="icones/icone.svg">
+<link rel="apple-touch-icon" href="icones/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Decalque">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<style>
+@font-face{font-family:Rubik;font-style:normal;font-weight:400 700;font-display:swap;src:url(fontes/rubik-latin.woff2) format("woff2")}
+:root{--ui:rgba(20,20,22,.84);--ink:#fff;--mut:#bdbdc4;--acc:#ffc531;--line:rgba(255,255,255,.14)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;background:#000;color:var(--ink);font:16px/1.45 Rubik,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden;overscroll-behavior:none;user-select:none;-webkit-user-select:none}
+button,label.btn{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+button:focus-visible,label:focus-within{outline:3px solid var(--acc);outline-offset:2px}
+svg{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#stage{position:fixed;inset:0;overflow:hidden;touch-action:none;background:#1b1b1e}
+#stage.light{background:#fff}
+#stage.light video{display:none}
+video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#ov{position:absolute;left:50%;top:50%;pointer-events:none;will-change:transform}
+#ov canvas{display:block;width:100%;height:100%}
+#grid{position:absolute;inset:0;display:none;outline:2px solid rgba(255,40,90,.8);background-image:linear-gradient(90deg,rgba(255,40,90,.8) 1.5px,transparent 1.5px),linear-gradient(rgba(255,40,90,.8) 1.5px,transparent 1.5px);background-size:var(--c,50px) var(--c,50px)}
+#ov.g #grid{display:block}
+</style>
+<div id="stage">
+  <video id="vid" playsinline muted autoplay></video>
+  <div id="ov"><canvas id="oc"></canvas><div id="grid"></div></div>
+</div>
+
+<style>
+.bar{position:fixed;left:0;right:0;z-index:5;display:flex;gap:8px;transition:opacity .2s}
+#top{top:0;align-items:center;justify-content:space-between;padding:max(10px,env(safe-area-inset-top)) 12px 10px;pointer-events:none}
+#top>*{pointer-events:auto}
+.pill{display:flex;align-items:center;gap:8px;height:44px;padding:0 18px 0 12px;border-radius:22px;background:var(--ui);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);font-weight:500}
+.ib{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--ui);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.ib.on{background:var(--acc);color:#141416}
+.grp{display:flex;gap:8px}
+body.clean .bar{opacity:0;pointer-events:none}
+body.clean #top>*{pointer-events:none}
+</style>
+<div class="bar" id="top">
+  <button class="pill" id="bImg" data-i="img">Imagem</button>
+  <div class="grp">
+    <button class="ib" id="bTorch" data-i="flash" aria-label="Lanterna" title="Lanterna" hidden></button>
+    <button class="ib" id="bSwitch" data-i="switch" aria-label="Trocar câmera" title="Trocar câmera" hidden></button>
+    <button class="ib" id="bLight" data-i="sheet" aria-label="Mesa de luz (sem câmera)" title="Mesa de luz (sem câmera)"></button>
+    <button class="ib" id="bFull" data-i="full" aria-label="Tela cheia" title="Tela cheia"></button>
+  </div>
+</div>
+
+<style>
+#bot{bottom:0;flex-direction:column;gap:6px;max-width:720px;margin:0 auto;padding:12px 12px max(10px,env(safe-area-inset-bottom));background:var(--ui);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-radius:22px 22px 0 0;touch-action:manipulation}
+.row{display:flex;align-items:center;gap:12px;padding:0 4px}
+.row>label{font-size:14px;color:var(--mut);white-space:nowrap}
+.row output{font-size:14px;width:3em;text-align:right;font-variant-numeric:tabular-nums}
+input[type=range]{flex:1;height:40px;margin:0;accent-color:var(--acc)}
+#tools{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px}
+.t{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:58px;border-radius:14px;font-size:12px;color:var(--mut)}
+.t.on{color:var(--acc)}
+.t:active{background:rgba(255,255,255,.08)}
+#sty{display:none;flex-direction:column;gap:6px;padding-bottom:10px;margin-bottom:2px;border-bottom:1px solid var(--line)}
+#bot.st #sty{display:flex}
+.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;padding:3px;background:rgba(255,255,255,.08);border-radius:13px}
+.seg button{height:42px;border-radius:10px;font-size:15px;color:var(--mut)}
+.seg button.on{background:var(--acc);color:#141416;font-weight:500}
+.sws{display:flex;gap:14px;padding:6px 0}
+.sw{width:32px;height:32px;border-radius:50%;border:2px solid rgba(255,255,255,.35)}
+.sw.on{outline:3px solid var(--acc);outline-offset:3px}
+@media (max-width:380px){.t{font-size:10.5px}}
+#show{position:fixed;right:14px;bottom:max(14px,env(safe-area-inset-bottom));z-index:6;display:none;opacity:.6}
+body.clean #show{display:grid}
+#toast{position:fixed;left:50%;top:calc(max(10px,env(safe-area-inset-top)) + 58px);transform:translateX(-50%);z-index:9;width:max-content;max-width:min(92vw,460px);padding:10px 16px;border-radius:14px;background:var(--ui);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);font-size:14px;text-align:center;opacity:0;transition:opacity .25s;pointer-events:none}
+#toast.show{opacity:1}
+</style>
+<div class="bar" id="bot">
+  <div id="sty">
+    <div class="seg" id="seg"><button data-m="foto">Foto</button><button data-m="esboco">Esboço</button><button data-m="pb">P&amp;B</button></div>
+    <div class="row" id="rowCol"><label>Cor da linha</label><div class="sws" id="sws"></div></div>
+    <div class="row" id="rowStr"><label id="strL" for="str">Força das linhas</label><input type="range" id="str" min="0" max="100"></div>
+  </div>
+  <div class="row"><label for="op">Opacidade</label><input type="range" id="op" min="5" max="100"><output id="opv">50%</output></div>
+  <div id="tools">
+    <button class="t" id="bLock" data-i="unlock"><span>Travar</span></button>
+    <button class="t" id="bFlip" data-i="flip"><span>Espelhar</span></button>
+    <button class="t" id="bGrid" data-i="grid"><span>Grade</span></button>
+    <button class="t" id="bSty" data-i="pen"><span>Estilo</span></button>
+    <button class="t" id="bCenter" data-i="center"><span>Centro</span></button>
+    <button class="t" id="bSnap" data-i="cam"><span>Foto</span></button>
+    <button class="t" id="bHide" data-i="hide"><span>Ocultar</span></button>
+  </div>
+</div>
+<button class="ib" id="show" data-i="eye" aria-label="Mostrar controles"></button>
+<div id="toast" role="status"></div>
+
+<style>
+#wel{position:fixed;inset:0;z-index:8;display:grid;place-items:center;padding:16px;overflow:auto;background:rgba(10,10,12,.55);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.card{position:relative;width:min(100%,520px);padding:26px 20px 20px;border-radius:24px;background:#fff;color:#17171a;box-shadow:0 24px 70px rgba(0,0,0,.45)}
+.card h1{margin:0 0 6px;font-size:38px;line-height:1.05;font-weight:700}
+.card h1 span{background:linear-gradient(transparent 64%,var(--acc) 64%)}
+.card p{margin:0 0 18px;color:#4a4a52}
+.btn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;height:54px;border-radius:15px;font-size:17px;font-weight:500}
+.btn.p{background:var(--acc);color:#17171a}
+.btn.s{margin-top:8px;background:#f0f0f3;color:#17171a}
+.card h2{margin:20px 0 8px;font-size:15px;font-weight:500;color:#6a6a72}
+.mods{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.mods button{display:flex;flex-direction:column;align-items:center;gap:2px;aspect-ratio:1;padding:8px 8px 6px;border:1.5px solid #e4e4e8;border-radius:15px;background:#fff;font-size:13px;color:#4a4a52}
+.mods img{width:100%;flex:1;min-height:0;object-fit:contain}
+.card ol{margin:18px 0 0;padding:14px 16px 14px 34px;border-radius:15px;background:#f6f6f8;font-size:14.5px;color:#3a3a42}
+.card li+li{margin-top:6px}
+#err{margin-top:14px;padding:12px 14px;border-radius:12px;background:#fff0f0;color:#9b1c1c;font-size:14px}
+#err button{display:flex;align-items:center;gap:8px;margin-top:10px;height:40px;padding:0 14px;border-radius:10px;background:#9b1c1c;color:#fff;font-weight:500}
+#err svg,.tip svg{width:20px;height:20px}
+.card .tip{margin:14px 0 0;padding:12px 14px;border-radius:15px;background:#fff4cc;font-size:14.5px;color:#3a3a42}
+.tip svg{vertical-align:-4px}
+#bInst{margin-top:8px;background:#fff;border:1.5px solid #e4e4e8}
+.note{margin-top:12px;font-size:13px;color:#7a7a82;text-align:center}
+#xWel{position:absolute;top:10px;right:10px;width:44px;height:44px;display:grid;place-items:center;color:#17171a}
+</style>
+<div id="wel">
+  <div class="card">
+    <button id="xWel" data-i="x" aria-label="Fechar" hidden></button>
+    <h1><span>Decalque</span></h1>
+    <p>Escolha uma imagem: ela aparece transparente por cima da câmera e você desenha no papel seguindo as linhas.</p>
+    <label class="btn p" data-i="img">Escolher da galeria<input type="file" id="fGal" accept="image/*" hidden></label>
+    <label class="btn s" data-i="cam">Tirar uma foto agora<input type="file" id="fCam" accept="image/*" capture="environment" hidden></label>
+    <div id="err" role="alert" hidden><span id="errT"></span><button id="bRetry" data-i="cam">Tentar de novo</button></div>
+    <button class="btn s" id="bInst" data-i="down" hidden>Instalar o app</button>
+    <p class="tip" id="iosTip" hidden>Para instalar no iPhone ou iPad: toque em <b>Compartilhar</b> <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M8 7l4-4 4 4"/><path d="M7 11H5v10h14V11h-2"/></svg> e depois em <b>Adicionar à Tela de Início</b>.</p>
+    <h2>Ou comece com um modelo</h2>
+    <div class="mods" id="mods"></div>
+    <ol>
+      <li>Apoie o celular num copo ou numa pilha de livros, uns 20–30 cm acima da folha.</li>
+      <li>Ajuste a imagem com os dedos: arraste para mover, pince para mudar o tamanho e gire com dois dedos.</li>
+      <li>Toque em <b>Travar</b> e desenhe olhando pela tela.</li>
+    </ol>
+    <div class="note">A imagem não sai do seu aparelho.</div>
+  </div>
+</div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const I={
+img:'<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/>',
+lock:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+unlock:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 7.6-1.8"/>',
+flip:'<path d="M12 3v18"/><path d="M8 7l-5 5 5 5z"/><path d="M16 7l5 5-5 5z"/>',
+grid:'<rect x="3" y="3" width="18" height="18" rx="1.5"/><path d="M9 3v18M15 3v18M3 9h18M3 15h18"/>',
+pen:'<path d="M4 20l4-1L19 8l-3-3L5 16z"/><path d="M14 7l3 3"/>',
+center:'<circle cx="12" cy="12" r="7"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/>',
+cam:'<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
+hide:'<path d="M3 3l18 18"/><path d="M10.6 6.1A9.7 9.7 0 0 1 12 6c5 0 9 6 9 6a16 16 0 0 1-3 3.5M6.6 7.6A16 16 0 0 0 3 12s4 6 9 6a9 9 0 0 0 4-1"/>',
+eye:'<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+flash:'<path d="M13 2L5 14h6l-1 8 8-12h-6z"/>',
+switch:'<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><path d="M9.5 13.5a2.5 2.5 0 0 1 4.5-1.5M14.5 12.5a2.5 2.5 0 0 1-4.5 1.5"/>',
+sheet:'<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h3"/>',
+full:'<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
+x:'<path d="M6 6l12 12M18 6L6 18"/>',
+down:'<path d="M12 3v12M7 10l5 5 5-5"/><path d="M5 21h14"/>'};
+const ico=n=>`<svg viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
+document.querySelectorAll('[data-i]').forEach(e=>e.insertAdjacentHTML('afterbegin',ico(e.dataset.i)));
+
+// Modelos originais (traço simples)
+const S=b=>`<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1200" viewBox="0 0 400 400" fill="none" stroke="#111" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">${b}</svg>`;
+const MODELS=[
+{n:'Flor',s:S(`<path d="M200 184C194 250 210 300 200 372"/><path d="M202 282c30-30 70-22 88-44-14 46-56 58-88 44z"/><path d="M200 322c-30-28-70-20-90-40 12 46 56 56 90 40z"/><circle cx="200" cy="150" r="34"/><circle cx="200" cy="150" r="14"/>${[0,45,90,135,180,225,270,315].map(a=>`<path transform="rotate(${a} 200 150)" d="M200 116C168 98 170 48 200 38C230 48 232 98 200 116z"/>`).join('')}`)},
+{n:'Gato',s:S(`<path d="M142 118L150 62l38 30q12-4 24 0l38-30 8 56"/><path d="M142 118C128 150 140 196 200 200C260 196 272 150 258 118"/><ellipse cx="176" cy="138" rx="8" ry="11"/><ellipse cx="224" cy="138" rx="8" ry="11"/><path d="M193 158h14l-7 8z"/><path d="M200 166q-6 12-18 8M200 166q6 12 18 8"/><path d="M150 160l-36-6M150 170l-36 4M250 160l36-6M250 170l36 4"/><path d="M162 194C126 240 122 330 150 362h100c28-32 24-122-12-168"/><path d="M182 290v72M218 290v72"/><path d="M250 352c50 6 78-30 58-70-8-16 4-30 18-26"/>`)},
+{n:'Paisagem',s:S(`<circle cx="300" cy="92" r="34"/><path d="M20 330L130 168l60 88 70-118 120 192z"/><path d="M106 204l24-36 26 38-14-8-12 12-12-12z"/><path d="M240 172l20-34 22 36-12-6-10 10-10-10z"/><path d="M60 112q10-12 20 0q10-12 20 0"/><path d="M110 82q8-10 16 0q8-10 16 0"/><path d="M40 362c60-14 120 10 180-4s110-10 140 4"/>`)}];
+const svgURL=s=>'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(s);
+const COLS=[['#111111','Preto'],['#e0193a','Vermelho'],['#1f5cff','Azul'],['#ffffff','Branco']];
+
+const stage=$('#stage'),vid=$('#vid'),ov=$('#ov'),oc=$('#oc'),grid=$('#grid'),bot=$('#bot'),wel=$('#wel');
+const K='decalque:v1';
+const isIOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1);
+const standalone=()=>matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: fullscreen)').matches||navigator.standalone===true;
+// A imagem fica no IndexedDB: cabe foto grande e não disputa o localStorage com o outro app deste site.
+const idb=(m,f)=>new Promise((ok,no)=>{
+  const r=indexedDB.open('decalque',1);
+  r.onupgradeneeded=()=>r.result.createObjectStore('kv');
+  r.onerror=()=>no(r.error);
+  r.onsuccess=()=>{const d=r.result,t=d.transaction('kv',m),q=f(t.objectStore('kv'));t.oncomplete=()=>{d.close();ok(q.result)};t.onerror=t.onabort=()=>{d.close();no(t.error)}};
+});
+const st={x:0,y:0,s:1,r:0,flip:false,op:.5,mode:'foto',col:'#111111',str:50,grid:false,facing:'environment'};
+try{Object.assign(st,JSON.parse(localStorage.getItem(K)||'{}'))}catch(e){}
+st.lock=false;st.light=false;st.torch=false;
+let src=null,bw=0,bh=0,stream=null,camOn=false,starting=null,wl=null,saveT,tT,gray=null,dark=null,rq=0,hintT=0;
+
+const save=()=>{clearTimeout(saveT);saveT=setTimeout(()=>{try{const {lock,light,torch,...k}=st;localStorage.setItem(K,JSON.stringify(k))}catch(e){}},300)};
+const toast=(m,ms=2600)=>{const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(tT);tT=setTimeout(()=>t.classList.remove('show'),ms)};
+
+// ---------- posição da imagem ----------
+function fit(){
+  if(!src)return;
+  const W=stage.clientWidth,H=stage.clientHeight,k=Math.min(W*.86/src.width,H*.55/src.height);
+  bw=src.width*k;bh=src.height*k;
+  Object.assign(ov.style,{width:bw+'px',height:bh+'px',marginLeft:-bw/2+'px',marginTop:-bh/2+'px'});
+  grid.style.setProperty('--c',bw/6+'px');
+  apply();
+}
+function apply(){
+  ov.style.transform=`translate(${st.x}px,${st.y}px) rotate(${st.r}rad) scale(${st.s*(st.flip?-1:1)},${st.s})`;
+  ov.style.opacity=st.op;
+  ov.classList.toggle('g',st.grid);
+  save();
+}
+function xform(pmx,pmy,mx,my,k,da){
+  const W=stage.clientWidth,H=stage.clientHeight;
+  const ns=Math.min(30,Math.max(.03,st.s*k));k=ns/st.s;
+  const cx=W/2+st.x-pmx,cy=H/2+st.y-pmy,c=Math.cos(da),s=Math.sin(da);
+  st.x=mx+k*(cx*c-cy*s)-W/2;st.y=my+k*(cx*s+cy*c)-H/2;st.s=ns;st.r+=da;
+  apply();
+}
+const centerY=()=>-Math.max(0,(bot.offsetHeight-64)/2);
+
+// ---------- gestos ----------
+const P=new Map();let last=null;
+function gest(){
+  const p=[...P.values()];
+  if(p.length===1)return{n:1,mx:p[0].x,my:p[0].y};
+  const[a,b]=p;
+  return{n:2,mx:(a.x+b.x)/2,my:(a.y+b.y)/2,d:Math.hypot(b.x-a.x,b.y-a.y)||1,a:Math.atan2(b.y-a.y,b.x-a.x)};
+}
+stage.addEventListener('pointerdown',e=>{
+  awake();
+  if(!src)return;
+  if(st.lock){if(Date.now()-hintT>4000){hintT=Date.now();toast('Imagem travada. Toque em Travada para mover de novo.')}return}
+  if(P.size>=2)return;
+  stage.setPointerCapture(e.pointerId);
+  P.set(e.pointerId,{x:e.clientX,y:e.clientY});last=gest();
+});
+stage.addEventListener('pointermove',e=>{
+  if(!P.has(e.pointerId)||st.lock)return;
+  P.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  const g=gest();
+  if(last&&last.n===g.n){
+    if(g.n===1)xform(last.mx,last.my,g.mx,g.my,1,0);
+    else xform(last.mx,last.my,g.mx,g.my,g.d/last.d,g.a-last.a);
+  }
+  last=g;
+});
+const up=e=>{P.delete(e.pointerId);last=P.size?gest():null};
+stage.addEventListener('pointerup',up);
+stage.addEventListener('pointercancel',up);
+stage.addEventListener('wheel',e=>{
+  if(!src||st.lock)return;e.preventDefault();
+  if(e.shiftKey)xform(e.clientX,e.clientY,e.clientX,e.clientY,1,e.deltaY*.002);
+  else xform(e.clientX,e.clientY,e.clientX,e.clientY,Math.exp(-e.deltaY*.0015),0);
+},{passive:false});
+
+// ---------- imagem e estilos ----------
+function setSrc(img,keep,store=true){
+  const w0=img.naturalWidth||img.width,h0=img.naturalHeight||img.height,k=Math.min(1,1400/Math.max(w0,h0));
+  const c=document.createElement('canvas');c.width=Math.max(1,Math.round(w0*k));c.height=Math.max(1,Math.round(h0*k));
+  c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+  src=c;gray=dark=null;
+  if(!keep)Object.assign(st,{x:0,y:centerY(),s:1,r:0,flip:false});
+  draw();fit();updUI();wel.hidden=true;
+  if(!camOn&&!st.light)startCam();
+  if(store)c.toBlob(b=>{if(b)idb('readwrite',s=>s.put(b,'img')).catch(()=>{})},'image/webp',.85);
+}
+const loadURL=(u,keep,store)=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>{setSrc(i,keep,store);ok()};i.onerror=no;i.src=u});
+function pick(e){
+  const f=e.target.files[0];if(!f)return;
+  const u=URL.createObjectURL(f);
+  loadURL(u).then(()=>{URL.revokeObjectURL(u);if(st.mode==='foto')toast('Dica: em Estilo → Esboço, só as linhas da imagem aparecem.',4200)}).catch(()=>toast('Não consegui abrir essa imagem.'));
+  e.target.value='';
+}
+$('#fGal').onchange=pick;$('#fCam').onchange=pick;
+
+function blur(a,w,h,r){
+  const b=new Float32Array(a.length),n=2*r+1;
+  for(let p=0;p<3;p++){
+    for(let y=0;y<h;y++){const o=y*w;let s=0;for(let k=-r;k<=r;k++)s+=a[o+Math.min(w-1,Math.max(0,k))];for(let x=0;x<w;x++){b[o+x]=s/n;s+=a[o+Math.min(w-1,x+r+1)]-a[o+Math.max(0,x-r)]}}
+    for(let x=0;x<w;x++){let s=0;for(let k=-r;k<=r;k++)s+=b[Math.min(h-1,Math.max(0,k))*w+x];for(let y=0;y<h;y++){a[y*w+x]=s/n;s+=b[Math.min(h-1,y+r+1)*w+x]-b[Math.max(0,y-r)*w+x]}}
+  }
+  return a;
+}
+function getGray(){
+  if(gray)return gray;
+  const w=src.width,h=src.height,d=src.getContext('2d').getImageData(0,0,w,h).data;
+  gray=new Float32Array(w*h);
+  for(let i=0,j=0;i<gray.length;i++,j+=4){const a=d[j+3]/255;gray[i]=(d[j]*.299+d[j+1]*.587+d[j+2]*.114)*a+255*(1-a)}
+  return gray;
+}
+function getDark(){
+  if(dark)return dark;
+  const g=getGray(),w=src.width,h=src.height,inv=new Float32Array(g.length);
+  for(let i=0;i<g.length;i++)inv[i]=255-g[i];
+  blur(inv,w,h,Math.max(2,Math.round(Math.max(w,h)/220)));
+  dark=new Float32Array(g.length);
+  for(let i=0;i<g.length;i++){const b=inv[i],v=b>=254.5?255:Math.min(255,g[i]*255/(255-b));dark[i]=255-v}
+  return dark;
+}
+const hex=c=>[1,3,5].map(i=>parseInt(c.slice(i,i+2),16));
+function draw(){
+  if(!src)return;
+  const w=src.width,h=src.height;oc.width=w;oc.height=h;
+  const x=oc.getContext('2d');
+  if(st.mode==='foto'){x.drawImage(src,0,0);return}
+  try{
+    const out=x.createImageData(w,h),o=out.data;
+    if(st.mode==='pb'){
+      const g=getGray(),k=1+st.str/40;
+      for(let i=0,j=0;i<g.length;i++,j+=4){const v=Math.max(0,Math.min(255,(g[i]-128)*k+128));o[j]=o[j+1]=o[j+2]=v;o[j+3]=255}
+    }else{
+      const dk=getDark(),gain=1+st.str/14,c=hex(st.col);
+      for(let i=0,j=0;i<dk.length;i++,j+=4){o[j]=c[0];o[j+1]=c[1];o[j+2]=c[2];o[j+3]=Math.max(0,Math.min(255,(dk[i]-3)*gain))}
+    }
+    x.putImageData(out,0,0);
+  }catch(e){x.drawImage(src,0,0);toast('Este navegador não deixou processar a imagem.')}
+}
+const render=()=>{if(!rq)rq=requestAnimationFrame(()=>{rq=0;draw()})};
+
+// ---------- câmera ----------
+function startCam(){if(st.light||document.hidden)return;return starting||(starting=openCam().finally(()=>{starting=null}))}
+const camBack=()=>{if(!camOn&&!document.hidden)startCam()};
+async function openCam(){
+  if(!window.isSecureContext||!navigator.mediaDevices?.getUserMedia){camFail('A câmera só funciona quando o app é aberto por um endereço https:// (como o link do GitHub Pages). Enquanto isso, use a Mesa de luz.',false);return}
+  try{
+    stopCam();
+    const s=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:st.facing},width:{ideal:1920},height:{ideal:1080}}});
+    if(document.hidden||st.light){s.getTracks().forEach(t=>t.stop());return}
+    stream=s;vid.srcObject=s;vid.play().catch(()=>{});camOn=true;
+    $('#err').hidden=true;
+    s.getVideoTracks()[0]?.addEventListener('ended',()=>{if(stream===s)camOn=false});
+    setTimeout(caps,700);
+    navigator.mediaDevices.enumerateDevices().then(d=>{$('#bSwitch').hidden=d.filter(v=>v.kind==='videoinput').length<2}).catch(()=>{});
+  }catch(e){camFail(await camMsg(e))}
+}
+async function camMsg(e){
+  const n=e?.name||'Erro';
+  if(n==='NotAllowedError'||n==='SecurityError'){
+    let p='denied';try{p=(await navigator.permissions.query({name:'camera'})).state}catch(_){}
+    if(p==='prompt')return 'O Decalque precisa da câmera para mostrar o papel por baixo da imagem. Toque em Tentar de novo e escolha Permitir.';
+    if(isIOS)return 'A câmera está bloqueada. Abra os Ajustes do aparelho, procure Safari › Câmera, escolha Permitir e volte aqui para tocar em Tentar de novo.';
+    return standalone()?'A câmera está bloqueada. No Chrome, abra ⋮ › Configurações › Configurações do site › Câmera, libere este site e toque em Tentar de novo.':'A câmera está bloqueada. Toque no ícone ao lado do endereço do site, permita a câmera e toque em Tentar de novo.';
+  }
+  if(n==='NotFoundError'||n==='OverconstrainedError')return 'Não encontrei câmera neste aparelho. Use a Mesa de luz (ícone da folha, no alto).';
+  if(n==='NotReadableError'||n==='AbortError')return 'A câmera está ocupada por outro app. Feche-o e toque em Tentar de novo.';
+  return 'Não consegui abrir a câmera ('+n+'). Toque em Tentar de novo.';
+}
+function stopCam(){
+  if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;vid.srcObject=null}
+  camOn=false;st.torch=false;$('#bTorch').hidden=true;$('#bTorch').classList.remove('on');
+}
+function camFail(m,retry=true){
+  $('#errT').textContent=m;$('#bRetry').hidden=!retry;$('#err').hidden=false;
+  $('#xWel').hidden=!src;wel.hidden=false;
+  st.light=true;stage.classList.add('light');$('#bLight').classList.add('on');
+}
+function caps(){const t=stream?.getVideoTracks()[0],c=t?.getCapabilities?.()||{};$('#bTorch').hidden=!c.torch}
+function setLight(on){
+  st.light=on;stage.classList.toggle('light',on);$('#bLight').classList.toggle('on',on);
+  if(on){stopCam();toast('Mesa de luz: aumente o brilho, ponha uma folha fina sobre a tela e trave a imagem.',4500)}
+  else startCam();
+}
+async function awake(){
+  try{if('wakeLock' in navigator&&!wl&&document.visibilityState==='visible'){wl=await navigator.wakeLock.request('screen');wl.addEventListener('release',()=>{wl=null})}}catch(e){}
+}
+// Solta a câmera ao sair do app (poupa bateria e libera para outros apps) e religa na volta.
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden){stopCam();return}
+  awake();camBack();
+});
+addEventListener('focus',camBack);
+
+// ---------- foto ----------
+function snap(){
+  const W=stage.clientWidth,H=stage.clientHeight,d=Math.min(2,devicePixelRatio||1),c=document.createElement('canvas');
+  c.width=Math.round(W*d);c.height=Math.round(H*d);
+  const x=c.getContext('2d');x.scale(d,d);x.fillStyle='#fff';x.fillRect(0,0,W,H);
+  const vw=vid.videoWidth,vh=vid.videoHeight;
+  if(camOn&&vw){const s=Math.max(W/vw,H/vh);x.drawImage(vid,(W-vw*s)/2,(H-vh*s)/2,vw*s,vh*s)}
+  if(src){x.save();x.translate(W/2+st.x,H/2+st.y);x.rotate(st.r);x.scale(st.s*(st.flip?-1:1),st.s);x.globalAlpha=st.op;x.drawImage(oc,-bw/2,-bh/2,bw,bh);x.restore()}
+  const n=new Date(),p=v=>String(v).padStart(2,'0');
+  c.toBlob(async b=>{
+    if(!b){toast('Não consegui salvar a foto.');return}
+    const nome=`decalque-${n.getFullYear()}${p(n.getMonth()+1)}${p(n.getDate())}-${p(n.getHours())}${p(n.getMinutes())}${p(n.getSeconds())}.jpg`;
+    // No iPhone/iPad a tela de compartilhar tem "Salvar Imagem" (vai para o app Fotos).
+    if(isIOS&&navigator.canShare){
+      const f=new File([b],nome,{type:'image/jpeg'});
+      if(navigator.canShare({files:[f]})){try{await navigator.share({files:[f]});return}catch(e){if(e.name==='AbortError')return}}
+    }
+    const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=nome;
+    document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+    toast('Foto salva em Downloads.');
+  },'image/jpeg',.92);
+}
+
+// ---------- controles ----------
+$('#mods').innerHTML=MODELS.map((m,i)=>`<button data-k="${i}"><img alt="" src="${svgURL(m.s)}">${m.n}</button>`).join('');
+$('#mods').onclick=e=>{const b=e.target.closest('button');if(!b)return;st.mode='foto';loadURL(svgURL(MODELS[b.dataset.k].s)).catch(()=>toast('Não consegui abrir o modelo.'))};
+$('#sws').innerHTML=COLS.map(([c,n])=>`<button class="sw" data-c="${c}" style="background:${c}" aria-label="${n}" title="${n}"></button>`).join('');
+$('#sws').onclick=e=>{const b=e.target.closest('button');if(!b)return;st.col=b.dataset.c;updUI();render();save()};
+$('#seg').onclick=e=>{const b=e.target.closest('button');if(!b)return;st.mode=b.dataset.m;updUI();render();save()};
+$('#str').oninput=e=>{st.str=+e.target.value;render();save()};
+$('#op').oninput=e=>{st.op=e.target.value/100;$('#opv').textContent=e.target.value+'%';apply()};
+$('#bLock').onclick=()=>{st.lock=!st.lock;P.clear();last=null;updUI();toast(st.lock?'Imagem travada. Pode desenhar!':'Imagem solta: ajuste com os dedos.')};
+$('#bFlip').onclick=()=>{st.flip=!st.flip;updUI();apply()};
+$('#bGrid').onclick=()=>{st.grid=!st.grid;updUI();apply()};
+$('#bSty').onclick=()=>{bot.classList.toggle('st');updUI()};
+$('#bCenter').onclick=()=>{Object.assign(st,{x:0,y:centerY(),s:1,r:0});apply()};
+$('#bSnap').onclick=snap;
+$('#bHide').onclick=()=>{document.body.classList.add('clean');toast('Toque no olho para mostrar os controles de novo.')};
+$('#show').onclick=()=>document.body.classList.remove('clean');
+$('#bImg').onclick=()=>{$('#xWel').hidden=!src;wel.hidden=false};
+$('#xWel').onclick=()=>{wel.hidden=true};
+wel.onclick=e=>{if(e.target===wel&&src)wel.hidden=true};
+$('#bLight').onclick=()=>setLight(!st.light);
+$('#bRetry').onclick=()=>{if(src)wel.hidden=true;setLight(false)};
+// Antes de abrir a câmera do aparelho, solta a nossa (alguns celulares não abrem as duas juntas).
+$('#fCam').parentElement.addEventListener('click',()=>stopCam());
+$('#fCam').addEventListener('cancel',camBack);
+let bip=null;
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();bip=e;$('#bInst').hidden=false});
+$('#bInst').onclick=async()=>{if(!bip)return;bip.prompt();try{await bip.userChoice}catch(e){}bip=null;$('#bInst').hidden=true};
+addEventListener('appinstalled',()=>{bip=null;$('#bInst').hidden=true;toast('Pronto! Agora abra o Decalque pelo ícone na tela inicial.',4500)});
+$('#bSwitch').onclick=()=>{st.facing=st.facing==='environment'?'user':'environment';save();startCam()};
+$('#bTorch').onclick=async()=>{
+  const t=stream?.getVideoTracks()[0];if(!t)return;
+  st.torch=!st.torch;
+  try{await t.applyConstraints({advanced:[{torch:st.torch}]});$('#bTorch').classList.toggle('on',st.torch)}
+  catch(e){st.torch=false;toast('A lanterna não está disponível neste aparelho.')}
+};
+$('#bFull').onclick=()=>{
+  if(document.fullscreenElement){document.exitFullscreen?.();return}
+  const p=document.documentElement.requestFullscreen?.();
+  if(p)p.catch(()=>toast('Tela cheia não disponível aqui.'));else toast('Tela cheia não disponível aqui.');
+};
+function updUI(){
+  const op=Math.round(st.op*100);$('#op').value=op;$('#opv').textContent=op+'%';
+  const L=$('#bLock');L.classList.toggle('on',st.lock);L.querySelector('svg').innerHTML=I[st.lock?'lock':'unlock'];L.querySelector('span').textContent=st.lock?'Travada':'Travar';
+  $('#bFlip').classList.toggle('on',st.flip);
+  $('#bGrid').classList.toggle('on',st.grid);
+  $('#bSty').classList.toggle('on',bot.classList.contains('st'));
+  document.querySelectorAll('#seg button').forEach(b=>b.classList.toggle('on',b.dataset.m===st.mode));
+  document.querySelectorAll('#sws button').forEach(b=>b.classList.toggle('on',b.dataset.c===st.col));
+  $('#rowCol').hidden=st.mode!=='esboco';
+  $('#rowStr').hidden=st.mode==='foto';
+  $('#strL').textContent=st.mode==='pb'?'Contraste':'Força das linhas';
+  $('#str').value=st.str;
+}
+
+addEventListener('resize',fit);
+$('#bFull').hidden=!document.documentElement.requestFullscreen;
+$('#iosTip').hidden=!isIOS||standalone();
+updUI();
+idb('readonly',s=>s.get('img')).then(b=>{if(b&&!src){const u=URL.createObjectURL(b);return loadURL(u,true,false).finally(()=>URL.revokeObjectURL(u))}}).catch(()=>{});
+startCam();awake();
+if('serviceWorker' in navigator&&window.isSecureContext)navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
