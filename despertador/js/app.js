@@ -1,5 +1,5 @@
 import * as som from './som.js';
-import { carregarModelo, detectar, criarContador, OSSOS } from './pose.js';
+import { carregarModelo, preBaixar, detectar, criarContador, OSSOS } from './pose.js';
 
 // ---------------- estado (pequeno: cabe no localStorage compartilhado do site) ----------------
 const CHAVE = 'dp:v1';
@@ -117,8 +117,19 @@ function escurecerDepois() {
 }
 $('dormir').onclick = escurecerDepois;
 
+const armarSom = () => { const p = proximoAlarme(); return som.manterVivo('Despertador armado', p ? `Alarme às ${hm(p)}` : ''); };
+som.quandoPausar(() => {
+  if ($('dormir').hidden) return;
+  $('estadoDormir').textContent = '⚠️ Outro app pausou o despertador. Toque em "Rearmar" para ele não falhar.';
+  $('rearmar').hidden = false;
+});
+$('rearmar').onclick = async () => {
+  try { await armarSom(); $('rearmar').hidden = true; $('estadoDormir').textContent = 'Rearmado. Boa noite!'; } catch (e) { console.warn(e); }
+};
+
 $('armar').onclick = async () => {
-  try { await som.manterVivo(); } catch (e) { console.warn('áudio', e); }
+  try { await armarSom(); } catch (e) { console.warn('áudio', e); }
+  $('rearmar').hidden = true;
   armado = true;
   telas('dormir'); escurecerDepois(); pedirTrava(); tique();
   const est = $('estadoDormir');
@@ -131,7 +142,7 @@ $('armar').onclick = async () => {
   if (!est.textContent) {
     est.textContent = 'Preparando a IA…';
     try {
-      await carregarModelo(p => { est.textContent = `Baixando a IA para funcionar offline… ${Math.round(p * 100)}%`; });
+      await preBaixar(p => { est.textContent = `Baixando a IA para funcionar offline… ${Math.round(p * 100)}%`; });
       est.textContent = 'Tudo pronto. Deixe o app aberto e o celular carregando. Boa noite!';
     } catch (e) { console.warn(e); est.textContent = '⚠️ Não consegui baixar a IA agora (sem internet?). De manhã ela tenta de novo.'; }
   }
@@ -178,13 +189,17 @@ async function disparar(a) {
   telas('tocando');
   $('metaTocando').textContent = st.flexoes;
   pedirTrava();
+  let somOk = true;
   try { await som.tocar(st.som); $('toque').hidden = true; }
-  catch { $('toque').hidden = false; } // sem toque prévio o navegador bloqueia o som: pede um toque
+  catch { somOk = false; $('toque').hidden = false; } // sem toque prévio o navegador bloqueia o som: pede um toque
   clearInterval(vibra);
   vibra = setInterval(() => navigator.vibrate?.([700, 300, 700]), 2000);
-  if (document.hidden && 'serviceWorker' in navigator && 'Notification' in window && Notification.permission === 'granted') {
-    const reg = await navigator.serviceWorker.ready;
-    reg.showNotification('⏰ Hora de acordar!', { body: `Faça ${st.flexoes} flexões para desligar.`, tag: 'dp-alarme', requireInteraction: true, renotify: true, vibrate: [700, 300, 700, 300, 700] });
+  // Com a tela apagada, ou se o som foi bloqueado, a notificação do sistema toca e vibra também.
+  if ((document.hidden || !somOk) && 'serviceWorker' in navigator && 'Notification' in window && Notification.permission === 'granted') {
+    try {
+      const reg = await navigator.serviceWorker.ready;
+      await reg.showNotification('⏰ Hora de acordar!', { body: `Faça ${st.flexoes} flexões para desligar.`, tag: 'dp-alarme', requireInteraction: true, renotify: true, vibrate: [700, 300, 700, 300, 700] });
+    } catch (e) { console.warn(e); }
   }
 }
 $('toque').onclick = async () => {
@@ -201,7 +216,7 @@ function desligar() {
 }
 
 // ---------------- flexões ----------------
-let fluxo = null, rodando = false, teste = false;
+let fluxo = null, rodando = false, teste = false, tDesistir = null;
 $('comecar').onclick = () => abrirFlexoes(false);
 $('testar').onclick = () => abrirFlexoes(true);
 $('sairTeste').onclick = () => { fecharCamera(); telas('inicio'); render(); };
@@ -209,6 +224,9 @@ $('sairTeste').onclick = () => { fecharCamera(); telas('inicio'); render(); };
 async function abrirFlexoes(ehTeste) {
   teste = ehTeste;
   telas('flexoes');
+  // Válvula de segurança: se em 5 min a IA não contar (luz ruim, câmera estranha), libera a frase.
+  clearTimeout(tDesistir); $('desistir').hidden = true;
+  if (!teste) tDesistir = setTimeout(() => { $('desistir').hidden = false; }, 5 * 60000);
   $('sairTeste').hidden = !teste;
   $('de').textContent = st.flexoes; $('cont').textContent = '0';
   $('carga').hidden = false; $('cargaBarra').style.width = '0';
@@ -243,12 +261,13 @@ function semCamera(msg) {
 
 function fecharCamera() {
   rodando = false;
+  clearTimeout(tDesistir); $('desistir').hidden = true;
   fluxo?.getTracks().forEach(t => t.stop()); fluxo = null;
 }
 
 function laço(contar) {
   const video = $('video'), cv = $('tela'), g = cv.getContext('2d');
-  let ultimaRep = performance.now(), ultimoVideo = -1;
+  let ultimaRep = performance.now(), ultimoVideo = -1, erros = 0;
   rodando = true;
   const quadro = () => {
     if (!rodando) return;
@@ -258,7 +277,8 @@ function laço(contar) {
     const w = video.videoWidth, h = video.videoHeight;
     if (cv.width !== w) { cv.width = w; cv.height = h; }
     let r;
-    try { r = contar(detectar(video), w, h); } catch (e) { console.warn(e); return; }
+    try { r = contar(detectar(video), w, h); erros = 0; }
+    catch (e) { if (++erros === 60) { console.warn(e); semCamera('A IA parou de funcionar.'); } return; }
     g.clearRect(0, 0, w, h);
     if (r.pts) {
       g.lineWidth = Math.max(4, w / 120); g.lineCap = 'round';
@@ -308,6 +328,8 @@ $('fraseOk').onclick = () => {
   else $('fraseErro').textContent = 'Não confere. Digite de novo.';
 };
 $('dlgFrase').addEventListener('cancel', e => e.preventDefault());
+$('fraseVoltar').onclick = () => { $('dlgFrase').close(); telas('tocando'); };
+$('desistir').onclick = () => { fecharCamera(); telas('tocando'); abrirFrase(); };
 
 // ---------------- instalar ----------------
 let pedidoInstalar = null;

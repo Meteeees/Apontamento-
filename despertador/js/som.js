@@ -36,34 +36,58 @@ export const SONS = {
 
 const urls = {};
 const urlSom = id => urls[id] || (urls[id] = wav((SONS[id] || SONS.bipe).f()));
+// "Mudo" para nós, não para o navegador: 25 Hz bem baixinho (o alto-falante do celular nem reproduz),
+// acima do nível em que o Chrome considera que a página está tocando áudio e por isso não a congela.
+// 10 s (mais de 5 s) para o Android tratar como mídia de verdade e manter o app vivo com a tela apagada.
 let urlMudo = null;
-const mudo = () => urlMudo || (urlMudo = wav(Float32Array.from({ length: TAXA }, () => (Math.random() - 0.5) * 0.0004)));
+const mudo = () => urlMudo || (urlMudo = wav(Float32Array.from({ length: TAXA * 10 }, (_, i) => 0.004 * Math.sin(2 * Math.PI * 25 * i / TAXA))));
 
 const el = new Audio();
 el.loop = true;
 el.preload = 'auto';
-let modo = 'parado', rampa = null;
+let modo = 'parado', rampa = null, aoPausar = null;
 
-/** Precisa ser chamado dentro de um toque do usuário. */
-export async function manterVivo(titulo = 'Despertador armado') {
-  clearInterval(rampa);
-  el.src = mudo(); el.volume = 1; modo = 'vivo';
-  if ('mediaSession' in navigator) navigator.mediaSession.metadata = new MediaMetadata({ title: titulo, artist: 'Despertador de Flexões' });
-  await el.play();
+// Os botões de mídia (tela de bloqueio, fone) não pausam: o alarme só desliga com as flexões.
+if ('mediaSession' in navigator) {
+  for (const acao of ['play', 'pause', 'stop']) {
+    try { navigator.mediaSession.setActionHandler(acao, () => { if (modo !== 'parado') el.play().catch(() => {}); }); }
+    catch { /* ação não suportada neste navegador */ }
+  }
+}
+// Outro app pegou o áudio (ex.: música) e o navegador pausou o "manter vivo".
+el.addEventListener('pause', () => { if (modo === 'vivo' && el.paused) aoPausar?.(); });
+export const quandoPausar = fn => { aoPausar = fn; };
+
+function metadados(title, artist) {
+  if (!('mediaSession' in navigator)) return;
+  navigator.mediaSession.metadata = new MediaMetadata({
+    title, artist, artwork: [{ src: new URL('../icones/icone-512.png', import.meta.url).href, sizes: '512x512', type: 'image/png' }]
+  });
 }
 
-/** Toca o alarme. Sobe o volume aos poucos até o máximo em ~20 s. */
+/** Precisa ser chamado dentro de um toque do usuário. */
+export async function manterVivo(titulo, detalhe = '') {
+  clearInterval(rampa);
+  modo = 'trocando';
+  el.src = mudo(); el.volume = 1;
+  metadados(titulo, detalhe);
+  try { await el.play(); } catch (e) { modo = 'parado'; throw e; }
+  modo = 'vivo';
+}
+
+/** Toca o alarme. Sobe o volume aos poucos até o máximo em ~13 s. */
 export async function tocar(id) {
   clearInterval(rampa);
-  el.src = urlSom(id); modo = 'alarme';
+  modo = 'alarme';
+  el.src = urlSom(id);
   let v = 0.35; el.volume = v;
   rampa = setInterval(() => { v = Math.min(1, v + 0.05); el.volume = v; if (v >= 1) clearInterval(rampa); }, 1000);
-  if ('mediaSession' in navigator) navigator.mediaSession.metadata = new MediaMetadata({ title: 'Hora de acordar! Faça as flexões', artist: 'Despertador de Flexões' });
+  metadados('Hora de acordar!', 'Faça as flexões para desligar');
   await el.play();
 }
 
 export function volume(v) { clearInterval(rampa); el.volume = v; }
-export function parar() { clearInterval(rampa); el.pause(); el.removeAttribute('src'); el.load(); modo = 'parado'; }
+export function parar() { modo = 'parado'; clearInterval(rampa); el.pause(); el.removeAttribute('src'); el.load(); }
 export const estado = () => modo;
 export const tocando = () => !el.paused;
 

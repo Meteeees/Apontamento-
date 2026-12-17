@@ -5,7 +5,7 @@ const BASE = new URL('../../forja/ia/', import.meta.url).href;
 let lib = null, det = null, carregando = null, ultimoTs = 0;
 
 async function baixar(url, prog) {
-  const r = await fetch(url);
+  const r = (await caches.match(url, { ignoreSearch: true })) || await fetch(url);
   if (!r.ok) throw new Error(`Falha ao baixar ${url.split('/').pop()} (${r.status})`);
   const total = +r.headers.get('content-length') || 0;
   if (!r.body || !total) { const b = await r.arrayBuffer(); prog(1); return b; }
@@ -21,6 +21,25 @@ async function baixar(url, prog) {
   let o = 0;
   for (const p of partes) { out.set(p, o); o += p.length; }
   return out.buffer;
+}
+
+const ARQUIVOS = ['vision_bundle.js', 'vision_wasm_internal.js', 'vision_wasm_internal.wasm', 'pose_landmarker_lite.task'];
+const PESOS = [0.01, 0.02, 0.69, 0.28];
+const TIPOS = { js: 'text/javascript', wasm: 'application/wasm', task: 'application/octet-stream' };
+
+/** Só baixa e guarda os arquivos da IA (para funcionar offline de manhã). O detector é criado na hora
+    de usar: criado à noite, ele poderia perder a placa de vídeo depois de horas com a tela apagada. */
+export async function preBaixar(prog = () => {}) {
+  const cache = await caches.open('dp-ia-1.4.0'); // mesmo nome do sw.js
+  let feito = 0;
+  for (let i = 0; i < ARQUIVOS.length; i++) {
+    const url = BASE + ARQUIVOS[i];
+    if (!(await caches.match(url, { ignoreSearch: true }))) { // inclui a cópia do Forja, se houver
+      const buf = await baixar(url, x => prog(feito + PESOS[i] * x));
+      await cache.put(url, new Response(buf, { headers: { 'Content-Type': TIPOS[url.split('.').pop()] } }));
+    }
+    feito += PESOS[i]; prog(feito);
+  }
 }
 
 /** Carrega o detector (uma vez só). prog recebe 0..1. */
@@ -77,7 +96,7 @@ export function criarContador(rigida = false) {
 
   /** lm: pontos normalizados; w,h: tamanho do vídeo em px. Devolve {reps, dica, pts, ok, nova}. */
   return function passo(lm, w, h, t = performance.now()) {
-    if (!lm) { return { reps, dica: 'Não estou vendo você. Fique de lado para a câmera, corpo inteiro na tela.', pts: null, ok: false }; }
+    if (!lm) { return { reps, dica: 'Não estou vendo você. Acenda a luz e fique de lado para a câmera, com o corpo inteiro na tela.', pts: null, ok: false }; }
     const vis = i => lm[i]?.visibility ?? 0;
     const lado = LADOS.e.reduce((s, i) => s + vis(i), 0) >= LADOS.d.reduce((s, i) => s + vis(i), 0) ? LADOS.e : LADOS.d;
     const P = lado.map(i => ({ x: lm[i].x * w, y: lm[i].y * h, v: vis(i) }));

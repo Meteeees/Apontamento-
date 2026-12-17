@@ -105,7 +105,7 @@ dialog input[type=time] { font-size: 40px; width: 100%; text-align: center; }
   </div>
 
   <button class="btn pri" id="armar">🌙 Armar e dormir</button>
-  <p class="sub" style="margin-top:10px">Antes de dormir, toque aqui e deixe o app <b>aberto</b>, com o celular <b>carregando</b>. Um app da web não consegue tocar com ele fechado.</p>
+  <p class="sub" style="margin-top:10px">Antes de dormir, toque aqui e deixe o app <b>aberto</b>, com o celular <b>carregando</b> e o <b>volume de mídia alto</b> (o som sai pelo volume de mídia, não pelo de alarme). Um app da web não consegue tocar com ele fechado.</p>
   <button class="btn" id="testar">Testar as flexões agora</button>
 
   <div class="rotulo">Como posicionar o celular</div>
@@ -120,6 +120,7 @@ dialog input[type=time] { font-size: 40px; width: 100%; text-align: center; }
   <div class="relogio num" id="relDormir">--:--</div>
   <div class="prox" id="proxDormir"></div>
   <div style="max-width:320px;margin:0 auto;width:100%">
+    <button class="btn pri" id="rearmar" hidden style="margin-bottom:10px">Rearmar</button>
     <button class="btn" id="desarmar">Desarmar</button>
     <p class="sub" style="margin-top:12px;font-size:13px" id="estadoDormir"></p>
   </div>
@@ -143,6 +144,7 @@ dialog input[type=time] { font-size: 40px; width: 100%; text-align: center; }
     <div class="carga" id="carga"><b id="cargaTxt">Preparando a câmera…</b><div class="barra"><i id="cargaBarra"></i></div></div>
   </div>
   <button class="btn" id="sairTeste" hidden style="border-radius:0">Sair do teste</button>
+  <button class="btn" id="desistir" hidden style="border-radius:0">A câmera não me vê: desligar digitando uma frase</button>
 </section>
 
 <!-- Desligar sem câmera (só se a câmera falhar) -->
@@ -152,7 +154,7 @@ dialog input[type=time] { font-size: 40px; width: 100%; text-align: center; }
   <p style="font-weight:700" id="frase"></p>
   <input id="fraseIn" autocomplete="off" autocapitalize="none" spellcheck="false" style="width:100%;font:inherit;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--card2);color:var(--ink)">
   <p class="sub" id="fraseErro" style="color:var(--bad);margin-top:8px"></p>
-  <button class="btn pri" id="fraseOk">Desligar</button>
+  <div class="linha"><button class="btn" id="fraseVoltar">Voltar</button><button class="btn pri" id="fraseOk" style="padding:15px">Desligar</button></div>
 </dialog>
 
 <!-- Editar alarme -->
