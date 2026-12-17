@@ -475,6 +475,64 @@ function medirLayoutPlanilhaPdf(docPdf, { formatoPapel, larguraUtil, frentesConf
   };
 }
 
+// ==========================================
+// CORES DAS FRENTES NA PLANILHA (TELA E PDF)
+// Cada frente do setor sai com uma cor diferente, como na Metálica. Frentes do
+// mesmo setor que estejam com a MESMA cor (ex.: a Civil, que vinha toda azul)
+// ganham outra cor automaticamente: primeiro a da frente de mesmo nome no outro
+// setor (JARDINEIRA, ED GARAGEM...), senão uma cor da paleta ainda não usada.
+// Cores escolhidas em "Personalizar" que não se repetem são mantidas.
+// ==========================================
+const ORDEM_CORES_AUTOMATICAS = [
+  '#991b1b', // Vermelho
+  '#b45309', // Âmbar / Laranja
+  '#065f46', // Verde Esmeralda
+  '#7c2d12', // Marrom / Terracota
+  '#581c87', // Roxo
+  '#0369a1', // Azul Celeste
+  '#831843', // Vinho / Rosa Escuro
+  '#15803d', // Verde Folha
+  '#1e3a8a', // Azul Escuro
+  '#3730a3', // Índigo
+  '#0f172a' // Slate
+];
+
+function resolverCoresFrentes(frentes, frentesConfig) {
+  const normalizar = (cor) => String(cor || '').toLowerCase();
+  const repeticoes = {};
+  frentes.forEach((f) => {
+    repeticoes[normalizar(f.cor)] = (repeticoes[normalizar(f.cor)] || 0) + 1;
+  });
+
+  // cores já ocupadas neste setor (as que não se repetem ficam como estão)
+  const usadasNoSetor = new Set(
+    frentes.map((f) => normalizar(f.cor)).filter((c) => repeticoes[c] === 1)
+  );
+  // cores dos outros setores (para a mesma frente manter a mesma cor nas duas planilhas)
+  const corPorNomeOutroSetor = {};
+  const usadasOutrosSetores = new Set();
+  Object.values(frentesConfig || {}).forEach((lista) => {
+    if (!Array.isArray(lista) || lista === frentes) return;
+    lista.forEach((f) => {
+      usadasOutrosSetores.add(normalizar(f.cor));
+      if (!corPorNomeOutroSetor[f.nome]) corPorNomeOutroSetor[f.nome] = normalizar(f.cor);
+    });
+  });
+
+  return frentes.map((f) => {
+    if (repeticoes[normalizar(f.cor)] === 1) return f.cor;
+    const livre = (c) => c && !usadasNoSetor.has(c);
+    const mesmaFrente = corPorNomeOutroSetor[f.nome];
+    const nova =
+      (livre(mesmaFrente) && mesmaFrente) ||
+      ORDEM_CORES_AUTOMATICAS.find((c) => livre(c) && !usadasOutrosSetores.has(c)) ||
+      ORDEM_CORES_AUTOMATICAS.find(livre) ||
+      f.cor;
+    usadasNoSetor.add(normalizar(nova));
+    return nova;
+  });
+}
+
 export default function App() {
   const dataHojeISO = obterDataHojeISO();
 
@@ -1277,7 +1335,8 @@ export default function App() {
 
   // Agrupamento exato para o Esqueleto da Planilha (Colunas lado a lado)
   const dadosEsqueletoPlanilha = useMemo(() => {
-    const colunas = frentesDoSetorAtivo.map((frenteObj) => {
+    const coresFrentes = resolverCoresFrentes(frentesDoSetorAtivo, frentesConfig);
+    const colunas = frentesDoSetorAtivo.map((frenteObj, indiceFrente) => {
       const colabs = listaCompletaTurno
         .filter(
           (emp) =>
@@ -1295,13 +1354,14 @@ export default function App() {
 
       return {
         ...frenteObj,
+        cor: coresFrentes[indiceFrente],
         colaboradores: colabs
       };
     });
 
     const maxLinhas = Math.max(...colunas.map((c) => c.colaboradores.length), 15);
     return { colunas, maxLinhas };
-  }, [frentesDoSetorAtivo, listaCompletaTurno, setorFiltro]);
+  }, [frentesDoSetorAtivo, frentesConfig, listaCompletaTurno, setorFiltro]);
 
   // Filtragem para Modo Celular e Lista de Apontamento
   const listaFiltrada = useMemo(() => {
