@@ -406,6 +406,75 @@ const gerarPlanilhaReiniciada = (listaFuncionarios, modo = 'PADRAO') => {
   return novoDia;
 };
 
+// ==========================================
+// LAYOUT DA PLANILHA EM PDF — PADRÃO ÚNICO PARA TODOS OS SETORES
+// - CIVIL e METÁLICA saem com a MESMA fonte e as MESMAS larguras de coluna:
+//   a Civil não estica mais para ocupar a folha inteira (fica centralizada).
+// - A coluna ID tem a largura do maior ID cadastrado: nenhum ID quebra linha.
+// - A fonte é a maior que faz o setor com mais colunas caber na folha.
+// ==========================================
+const MM_POR_PONTO = 25.4 / 72;
+
+function medirLayoutPlanilhaPdf(docPdf, { formatoPapel, larguraUtil, frentesConfig, funcionarios }) {
+  const fonteMaxima = formatoPapel === 'a3' ? 9 : 7.5;
+  const fonteMinima = 3;
+  const folga = 0.3; // mm de segurança por coluna (arredondamentos)
+  const fatorPadH = 0.12; // espaçamento lateral da célula, proporcional à fonte
+  const fatorPadV = 0.13; // espaçamento vertical da célula, proporcional à fonte
+
+  const fonteNegrito = docPdf.internal.getFont('helvetica', 'bold');
+  // largura (mm) do texto em negrito para cada 1 pt de fonte
+  const larguraPorPonto = (texto) =>
+    docPdf.getStringUnitWidth(String(texto ?? ''), { font: fonteNegrito }) * MM_POR_PONTO;
+  const maior = (textos) => textos.reduce((m, t) => Math.max(m, larguraPorPonto(t)), 0);
+
+  const listaFuncs = funcionarios || [];
+  const setores = Object.values(frentesConfig || {});
+  const todasFrentes = setores.flat();
+
+  // Nome: usa o percentil 95 para que um único nome muito comprido não encolha a
+  // planilha inteira (esse nome sai com a fonte um pouco menor, mas na mesma linha).
+  const largurasNomes = listaFuncs.map((f) => larguraPorPonto(f.nome)).sort((a, b) => a - b);
+  const porNome = largurasNomes.length
+    ? largurasNomes[Math.floor(0.95 * (largurasNomes.length - 1))]
+    : larguraPorPonto('NOME DO COLABORADOR');
+  const porId = maior(['ID', '000', ...listaFuncs.map((f) => f.id)]);
+  const porLocal = maior([
+    'LOCAL',
+    ...todasFrentes.filter((f) => f.temSubfrentes).flatMap((f) => f.subfrentes || []),
+    ...listaFuncs.map((f) => f.subfrentePadrao)
+  ]);
+
+  // Maior fonte em que o setor mais largo (mais frentes) cabe na largura da folha
+  let fonte = fonteMaxima;
+  setores.forEach((frentes) => {
+    const qtdFrentes = (frentes || []).length;
+    if (!qtdFrentes) return;
+    const qtdLocal = frentes.filter((f) => f.temSubfrentes).length;
+    const qtdColunas = qtdFrentes * 2 + qtdLocal;
+    const mmPorPonto =
+      qtdFrentes * (porNome + porId) + qtdLocal * porLocal + qtdColunas * 2 * fatorPadH;
+    fonte = Math.min(fonte, (larguraUtil - qtdColunas * folga) / mmPorPonto);
+  });
+  fonte = Math.max(fonteMinima, Math.floor(fonte * 20) / 20);
+
+  const padH = Math.round(fonte * fatorPadH * 100) / 100;
+  const padV = Math.round(fonte * fatorPadV * 100) / 100;
+  const larguraColuna = (porPonto) => porPonto * fonte + padH * 2 + folga;
+
+  return {
+    fonte,
+    padH,
+    padV,
+    larguras: {
+      NOME: larguraColuna(porNome),
+      ID: larguraColuna(porId),
+      LOCAL: larguraColuna(porLocal)
+    },
+    larguraPorPonto
+  };
+}
+
 export default function App() {
   const dataHojeISO = obterDataHojeISO();
 
@@ -564,16 +633,49 @@ export default function App() {
       });
       corpoTabela.push(linhaTotais);
 
-      // Ajuste inteligente de fonte conforme a quantidade de colunas e papel (A4 ou A3)
-      const qtdColunas = metaColunas.length;
-      const tamanhoFonteBase =
-        formatoPapel === 'a3'
-          ? qtdColunas > 10
-            ? 7.5
-            : 9
-          : qtdColunas > 10
-          ? 5.4
-          : 7.5;
+      // Layout padronizado: mesma fonte e mesmas larguras de coluna em todos os
+      // setores (a Civil fica do mesmo tamanho da Metálica, sem esticar)
+      const larguraUtil = larguraPagina - 12;
+      const layout = medirLayoutPlanilhaPdf(docPdf, {
+        formatoPapel,
+        larguraUtil,
+        frentesConfig,
+        funcionarios
+      });
+      const tamanhoFonteBase = layout.fonte;
+
+      metaColunas.forEach((meta) => {
+        meta.largura = layout.larguras[meta.tipo];
+      });
+      let larguraTabela = metaColunas.reduce((soma, meta) => soma + meta.largura, 0);
+      if (larguraTabela > larguraUtil) {
+        // segurança: frentes demais para a folha -> reduz todas as colunas por igual
+        const fator = larguraUtil / larguraTabela;
+        metaColunas.forEach((meta) => {
+          meta.largura *= fator;
+        });
+        larguraTabela = larguraUtil;
+      }
+      const margemLateral = (larguraPagina - larguraTabela) / 2; // tabela centralizada
+      const estilosColunas = {};
+      metaColunas.forEach((meta, i) => {
+        estilosColunas[i] = { cellWidth: meta.largura };
+      });
+
+      // Tudo em UMA linha: se um texto não couber na coluna, só a fonte daquela
+      // célula diminui (nada é cortado nem jogado para a linha de baixo)
+      const caberNumaLinha = (celula, larguraColuna) => {
+        const texto = String(celula.raw ?? '');
+        if (!texto) return;
+        const espaco = larguraColuna - layout.padH * 2 - 0.05;
+        const ocupa = layout.larguraPorPonto(texto) * celula.styles.fontSize;
+        if (ocupa > espaco) {
+          celula.styles.fontSize = Math.max(
+            3,
+            Math.floor((celula.styles.fontSize * espaco * 100) / ocupa) / 100
+          );
+        }
+      };
 
       // Desenha o Cabeçalho Superior Oficial na Página
       const desenharTopoPagina = () => {
@@ -606,17 +708,24 @@ export default function App() {
         body: corpoTabela,
         showHead: 'firstPage',
         startY: 15,
-        margin: { top: 6, right: 6, bottom: 8, left: 6 },
+        tableWidth: larguraTabela,
+        margin: { top: 6, right: margemLateral, bottom: 8, left: margemLateral },
         theme: 'grid',
+        columnStyles: estilosColunas,
         styles: {
           font: 'helvetica',
           fontSize: tamanhoFonteBase,
-          cellPadding: formatoPapel === 'a3' ? 1.2 : qtdColunas > 10 ? 0.65 : 1.1,
+          cellPadding: {
+            top: layout.padV,
+            bottom: layout.padV,
+            left: layout.padH,
+            right: layout.padH
+          },
           lineColor: [40, 40, 40],
           lineWidth: 0.2,
           textColor: [15, 23, 42],
           valign: 'middle',
-          overflow: 'linebreak'
+          overflow: 'ellipsize'
         },
         didParseCell: (data) => {
           const meta = metaColunas[data.column.index];
@@ -636,10 +745,7 @@ export default function App() {
               data.cell.styles.fontStyle = 'bold';
               data.cell.styles.textColor = [15, 23, 42];
               if (meta.tipo === 'ID') data.cell.styles.halign = 'center';
-              return;
-            }
-
-            if (meta.tipo === 'ID') {
+            } else if (meta.tipo === 'ID') {
               data.cell.styles.halign = 'center';
               data.cell.styles.fontStyle = 'bold';
               data.cell.styles.fillColor =
@@ -658,6 +764,8 @@ export default function App() {
                 data.row.index % 2 === 1 ? [248, 250, 252] : [255, 255, 255];
             }
           }
+
+          caberNumaLinha(data.cell, meta.largura);
         },
         didDrawPage: (data) => {
           if (data.pageNumber === 1) {
