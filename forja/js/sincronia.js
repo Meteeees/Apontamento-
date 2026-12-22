@@ -11,6 +11,8 @@ import * as DB from './db.js';
 import { SERVIDOR, falar } from './servico.js';
 
 export const sinc = { tem: !!SERVIDOR, ligada: false, em: 0, erro: '', andando: false, espera: false };
+/** Para as telas dizerem onde os dados ficam. */
+export const ondeFica = () => sinc.ligada ? 'Tudo fica nos seus aparelhos. O que a sincronia manda pela internet vai cifrado.' : 'Tudo fica guardado só neste aparelho.';
 let c = null, visto = {}, segredos = null;
 /** Nome curto e único deste aparelho (vazio sem sincronia). Quem mexeu por último no contador ou no treino é o dono dele. */
 export const aparelho = () => c?.id || '';
@@ -185,7 +187,7 @@ const vigiar = () => DB.vigiar(c ? { vaga: c.vaga, agora, aoGravar: gravou } : n
 let marcaSaida = '';
 async function guardarSaida() {
   try {
-    const reg = await navigator.serviceWorker?.getRegistration();
+    const reg = await navigator.serviceWorker?.getRegistration(new URL('../', import.meta.url).href); // sempre o do Forja, mesmo aberto pelo Opa Forja
     if (!c || !segredos || !reg?.sync || (await DB.kvLer('s_fila'))?.length) return;
     const txt = JSON.stringify(await DB.pendencias()), marca = impressao(txt + c.selos + c.nome);
     if (marca === c.marca || marca === marcaSaida || txt.length > 3e5) return;
@@ -197,23 +199,30 @@ async function guardarSaida() {
 }
 
 let canal = null, ouvindo = false;
+/** Outra janela do Forja neste aparelho (outra aba ou o Opa Forja): as duas mostram sempre o mesmo, com ou sem sincronia. */
+function ouvirJanelas() {
+  if (canal || !('BroadcastChannel' in window)) return;
+  canal = new BroadcastChannel('forja');
+  canal.onmessage = e => { if (e.data?.mudou) espelhar(e.data.mudou); if (e.data?.gravou) { sujo = true; espelhar(['*']); } if (e.data?.ligou) iniciar(); };
+  DB.contarPara(l => canal.postMessage({ mudou: l }));
+}
 function ouvir() {
   if (ouvindo) return;
   ouvindo = true;
-  if ('BroadcastChannel' in window) {
-    canal = new BroadcastChannel('forja'); // outra aba do Forja neste aparelho
-    canal.onmessage = e => { if (e.data?.mudou) espelhar(e.data.mudou); if (e.data?.gravou) { sujo = true; espelhar([]); } if (e.data?.ligou) iniciar(); };
-  }
   for (const t of ['pointerdown', 'keydown']) addEventListener(t, () => { toque = Date.now(); if (c && !falhas && toque - sinc.em > 6000) sincronizar(); }, { passive: true, capture: true }); // pegou o aparelho na mão: confere na hora
   document.addEventListener('visibilitychange', () => { if (!c) return; if (document.hidden) { clearTimeout(tempo); if (sujo) { guardarSaida(); sincronizar({ saindo: true }); } } else { falhas = 0; sincronizar({ todas: true }); } });
   addEventListener('online', () => { falhas = 0; sinc.erro = ''; sincronizar({ todas: true }); });
 }
 /** Outra aba mexeu no banco: relê quando esta estiver livre. */
 let tEspelho = null, chavesEspelho = new Set();
-function espelhar(chaves) { for (const k of chaves) chavesEspelho.add(k); clearTimeout(tEspelho); tEspelho = setTimeout(async () => { if (tela.ocupada([...chavesEspelho])) return espelhar([]); const l = [...chavesEspelho]; chavesEspelho.clear(); await tela.mudou(l.length ? l : ['*'], true); }, 400); }
+function espelhar(chaves, ms = 400) { for (const k of chaves) chavesEspelho.add(k); clearTimeout(tEspelho); tEspelho = setTimeout(async () => { if (tela.ocupada([...chavesEspelho])) return espelhar([]); const l = [...chavesEspelho]; chavesEspelho.clear(); if (l.length) await tela.mudou(l, true); }, ms); }
+
+/** Relê o banco inteiro assim que a tela estiver livre. */
+export const reler = () => espelhar(['*'], 0);
 
 /** Na abertura do app: liga a sincronia, se este aparelho já faz parte de uma. */
 export async function iniciar() {
+  ouvirJanelas();
   if (!sinc.tem) return;
   c = await DB.kvLer('s_sala') || null;
   if (!c) return;

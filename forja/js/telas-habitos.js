@@ -3,7 +3,7 @@ import { iso, somaDias, deIso, fmtN, num } from './calc.js';
 import { $, esc, ico, toast, toastAcao, folha, ir, escolher, perguntar, bolha, seg, tocarSeg, valorSeg, campoCores, campoIcones, anel, toqueLongo, aoAtualizar } from './ui.js';
 import { R, MODOS, CORES, NEUTRA, salvarHabito, salvarHabitos, apagarHabito } from './rotina-estado.js';
 import * as K from './rotina-calc.js';
-import { tocarHabito, gravarDia, copiaDia, registrarSono } from './telas-rotina.js';
+import { tocarHabito, gravarDia, registrarSono } from './telas-rotina.js';
 
 const TODO = { tipo: 'dias', dias: [0, 1, 2, 3, 4, 5, 6] }, UTIL = { tipo: 'dias', dias: [1, 2, 3, 4, 5] };
 /** Ideias de hábitos (o que os apps mais usados oferecem prontos). */

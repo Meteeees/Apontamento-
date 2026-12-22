@@ -108,3 +108,7 @@ export const ALIMENTOS = [
   { id: 'hamburguer', n: 'Hambúrguer (sanduíche)', k: 260, p: 14.0, c: 25.0, f: 11.0, u: [['unidade', 150]] },
   { id: 'coxinha', n: 'Coxinha frita', k: 280, p: 9.0, c: 30.0, f: 13.0, u: [['unidade', 80]] }
 ];
+
+/** Refeições do dia: [id, nome, ícone], e a de agora. */
+export const REFS = [['cafe', 'Café da manhã', 'sol'], ['almoco', 'Almoço', 'garfo'], ['lanche', 'Lanche', 'garfo'], ['jantar', 'Jantar', 'lua'], ['ceia', 'Ceia', 'lua']];
+export const refPadrao = () => { const h = new Date().getHours(); return h < 10 ? 'cafe' : h < 15 ? 'almoco' : h < 18 ? 'lanche' : h < 22 ? 'jantar' : 'ceia'; };

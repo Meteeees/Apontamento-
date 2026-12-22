@@ -132,6 +132,8 @@ export async function apagarBloco(id) { R.blocos = R.blocos.filter(b => b.id !==
 
 /** Registro do dia: b = blocos feitos, h = valor de cada hábito, p = hábitos pulados, modo, sono e nota. */
 export const diaR = data => R.dias[data] || { id: data, b: {}, h: {}, p: {} };
+/** Cópia do dia para mexer e gravar com salvarDiaR. */
+export const copiaDia = data => { const d = structuredClone(diaR(data)); d.b ||= {}; d.h ||= {}; d.p ||= {}; return d; };
 export async function salvarDiaR(d) {
   R.dias[d.id] = d;
   esquecer();

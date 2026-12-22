@@ -386,6 +386,7 @@ video.espelho { transform: scaleX(-1); }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
 </style>
 <link rel="stylesheet" href="css/areas.css">
+<link rel="stylesheet" href="css/voz.css">
 </head>
 <body>
 <nav id="areas" aria-label="Áreas"></nav>
@@ -399,7 +400,7 @@ video.espelho { transform: scaleX(-1); }
 </div>
 <noscript><p style="padding:20px">O Forja precisa de JavaScript ligado.</p></noscript>
 <script>
-window.FORJA_VERSAO = '2026.12.22';
+window.FORJA_VERSAO = '2026.12.22b';
 /* Atualização pela metade (arquivos de duas versões misturados): espera baixar o resto e abre de novo, uma vez só. */
 addEventListener('error', () => { if (!window.FORJA_ABRIU && performance.getEntriesByType('navigation')[0]?.type !== 'reload') setTimeout(() => location.reload(), 2500); });
 </script>

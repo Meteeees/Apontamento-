@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta http-equiv="Content-Security-Policy" content="connect-src 'self' https://forja-servico.netlify.app">
+<title>Opa Forja</title>
+<meta name="description" content="Fale e o Forja faz: lança gastos, marca hábitos, conta o estudo e responde.">
+<meta name="theme-color" content="#0e0f12">
+<meta name="color-scheme" content="dark">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icones/icone.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icones/icone-192.png">
+<style>
+/* A base do Forja (../forja/index.html), só com as peças que o painel de voz usa. */
+@font-face { font-family: 'Archivo'; src: url('../forja/fontes/archivo-latin.woff2') format('woff2'); font-weight: 100 900; font-stretch: 62% 125%; font-display: swap; }
+:root {
+  --bg: #0e0f12; --card: #17191e; --card2: #1f2229; --card3: #2a2e37; --line: #2a2d35;
+  --ink: #f2f3f5; --mut: #9aa0ab; --acc: #ff6b2c; --acc-2: #ff9a62; --acc-ink: #1b0b02; --acc-rgb: 255,107,44;
+  --ok: #3ccf7e; --warn: #f5b83d; --bad: #ff5a5a; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body { margin: 0 auto; max-width: 560px; height: 100vh; height: 100dvh; display: flex; flex-direction: column; padding: calc(10px + env(safe-area-inset-top)) 16px 0; background: var(--bg); color: var(--ink); font: 15px/1.4 'Archivo', system-ui, sans-serif; -webkit-tap-highlight-color: transparent; overscroll-behavior: none; }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+a { color: inherit; }
+h1, h2, h3 { margin: 0; line-height: 1.15; }
+h1 { font-size: 24px; font-weight: 800; font-stretch: 82%; display: flex; align-items: center; gap: 10px; }
+h1 img { width: 32px; height: 32px; }
+h2 { font-size: 22px; font-weight: 800; font-stretch: 85%; }
+h3 { display: flex; align-items: center; gap: 7px; }
+p { margin: 6px 0; }
+svg.i { width: 1.25em; height: 1.25em; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; vertical-align: -.25em; }
+svg.i.pq { width: 1.05em; height: 1.05em; }
+.mut { color: var(--mut); } .peq { font-size: 13px; } .num { font-variant-numeric: tabular-nums; }
+.ib { width: 42px; height: 42px; border-radius: 50%; border: 0; background: var(--card2); color: var(--ink); display: inline-grid; place-items: center; flex-shrink: 0; text-decoration: none; }
+.ib.s { background: transparent; color: var(--mut); } .ib svg.i { width: 21px; height: 21px; }
+.btn { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 48px; padding: 0 16px; border-radius: 14px; border: 0; font-weight: 700; font-size: 15px; text-decoration: none; text-align: center; line-height: 1.2; }
+.btn.p { background: var(--acc); color: var(--acc-ink); } .btn.s { background: var(--card3); color: var(--ink); } .btn.mini-b { min-height: 42px; font-size: 14px; border-radius: 11px; }
+.chips { display: flex; gap: 8px; } .chips.rolar { overflow-x: auto; scrollbar-width: none; } .chips.rolar::-webkit-scrollbar { display: none; }
+.chip { padding: 8px 13px; border-radius: 999px; background: var(--card); border: 1px solid var(--line); font-size: 13px; font-weight: 600; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; }
+.chip.on { background: rgba(var(--acc-rgb),.16); border-color: var(--acc); color: var(--acc-2); }
+.chip[style*="--c"]::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
+.tog { display: flex; align-items: center; gap: 12px; font-size: 15px; }
+.tog input { appearance: none; -webkit-appearance: none; width: 46px; height: 28px; border-radius: 14px; background: var(--card3); position: relative; flex-shrink: 0; margin: 0; transition: background .2s; }
+.tog input::after { content: ''; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; transition: transform .2s; }
+.tog input:checked { background: var(--acc); } .tog input:checked::after { transform: translateX(18px); }
+.bolha { width: 36px; height: 36px; border-radius: 12px; background: var(--card3); background: color-mix(in srgb, var(--c) 20%, var(--card)); color: var(--c); display: inline-grid; place-items: center; flex-shrink: 0; } .bolha svg.i { width: 19px; height: 19px; }
+:focus-visible { outline: 2px solid var(--acc-2); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
+</style>
+<link rel="stylesheet" href="../forja/css/voz.css">
+</head>
+<body>
+<main id="opa" class="vz-r"></main>
+<noscript><p>O Opa Forja precisa de JavaScript ligado.</p></noscript>
+<script>
+/* Atualização pela metade (arquivos de duas versões misturados): espera baixar o resto e abre de novo, uma vez só. */
+addEventListener('error', () => { if (!window.OPA_ABRIU && performance.getEntriesByType('navigation')[0]?.type !== 'reload') setTimeout(() => location.reload(), 2500); });
+</script>
+<script type="module" src="opa.js"></script>
+</body>
+</html>

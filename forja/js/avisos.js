@@ -82,14 +82,17 @@ const diaDaAgenda = d => ({
 export function agenda(n = HORIZONTE) { const hj = iso(), dias = {}; for (let i = 0; i < n; i++) { const d = somaDias(hj, i); dias[d] = diaDaAgenda(d); } return { dias }; }
 
 let guardando = null;
-/** Deixa no banco o que o service worker usa com o app fechado, e combina os horários com o servidor quando mudam. */
-export async function atualizarAvisos() {
+/**
+ * Deixa no banco o que o service worker usa com o app fechado, e combina os horários com o servidor quando mudam.
+ * combina: false no Opa Forja, que só guarda; o endereço de aviso é do Forja.
+ */
+export async function atualizarAvisos({ combina = true } = {}) {
   if (!R.cfg.msg.on && !R.cfg.avisos) return;
   try {
     const ag = agenda();
     await DB.kvSalvar('r_msgc', situacao());
     await DB.kvSalvar('r_msg', ag);
-    if (R.cfg.msg.push) await (guardando ||= combinar(ag).finally(() => { guardando = null; }));
+    if (R.cfg.msg.push && combina) await (guardando ||= combinar(ag).finally(() => { guardando = null; }));
   } catch (e) { /* fica para a próxima */ }
 }
 

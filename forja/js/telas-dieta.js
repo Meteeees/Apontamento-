@@ -1,16 +1,14 @@
 /* Dieta (calorias, macros, água), peso, medidas e a tela de Progresso. */
 import { S, diaDe, salvarDia, salvarAlimento, apagarAlimento, uid, idx, tend } from './estado.js';
-import { ALIMENTOS } from './alimentos.js';
+import { ALIMENTOS, REFS, refPadrao } from './alimentos.js';
 import { EX, MUSCULOS } from './exercicios.js';
 import * as C from './calc.js';
 import { $, esc, ico, toast, folha, confirmar, anel, barra, grafLinha, grafBarras, fmtKg, fmtData, fmtDataCurta, parametros, aoAtualizar } from './ui.js';
 
-const REFS = [['cafe', 'Café da manhã', 'sol'], ['almoco', 'Almoço', 'garfo'], ['lanche', 'Lanche', 'garfo'], ['jantar', 'Jantar', 'lua'], ['ceia', 'Ceia', 'lua']];
 const norm = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const todosAlimentos = () => [...S.alimentos.map(a => ({ ...a, meu: 1 })), ...ALIMENTOS];
 const alimento = id => todosAlimentos().find(a => a.id === id);
 const metasHoje = () => { const med = C.gastoMedido(S.dias); return C.metas(S.perfil, tend().at(-1)?.t, med.ok ? med.gasto : null); };
-const refPadrao = () => { const h = new Date().getHours(); return h < 10 ? 'cafe' : h < 15 ? 'almoco' : h < 18 ? 'lanche' : h < 22 ? 'jantar' : 'ceia'; };
 
 let dataSel = null;
 
@@ -84,13 +82,6 @@ function recentes() {
   return [...vistos.values()];
 }
 
-function calcItem(a, q, u) {
-  const un = (a.u || []).find(x => x[0] === u);
-  const g = un ? q * un[1] : q;
-  const f = g / 100;
-  return { g, k: a.k * f, p: a.p * f, c: a.c * f, f: a.f * f };
-}
-
 function adicionarAlimento(dataId, ref, depois) {
   let aba = recentes().length ? 'recentes' : 'todos', busca = '';
   const f = folha(`<div id="alPasso1"><h3 class="ft">Adicionar alimento</h3>
@@ -132,7 +123,7 @@ function adicionarAlimento(dataId, ref, depois) {
       <label class="campo"><span>Refeição</span><select id="alRef">${REFS.map(([k, n]) => `<option value="${k}" ${k === ref ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
       <div class="lin2"><button class="btn s" id="alVoltar">${ico('voltar')} Voltar</button><button class="btn p" id="alOk">${ico('check')} Adicionar</button></div>`;
     const calc = () => {
-      const r = calcItem(a, C.num(p2.querySelector('#alQ').value) || 0, p2.querySelector('#alU').value);
+      const r = C.calcItem(a, C.num(p2.querySelector('#alQ').value) || 0, p2.querySelector('#alU').value);
       p2.querySelector('#alCalc').innerHTML = `<div><b>${Math.round(r.k)}</b><small>kcal</small></div><div><b>${C.fmtN(r.p, 1)}</b><small>prot. (g)</small></div><div><b>${C.fmtN(r.c, 1)}</b><small>carbo (g)</small></div><div><b>${C.fmtN(r.f, 1)}</b><small>gord. (g)</small></div>`;
     };
     p2.oninput = calc; p2.onchange = calc; calc();
@@ -144,7 +135,7 @@ function adicionarAlimento(dataId, ref, depois) {
     p2.querySelector('#alOk').onclick = async () => {
       const qq = C.num(p2.querySelector('#alQ').value), uu = p2.querySelector('#alU').value;
       if (!(qq > 0)) return toast('Informe a quantidade.');
-      const r = calcItem(a, qq, uu), d = diaDe(dataId);
+      const r = C.calcItem(a, qq, uu), d = diaDe(dataId);
       d.itens = [...d.itens, { id: uid(), ref: p2.querySelector('#alRef').value, n: a.n, aid: a.id, q: qq, u: uu, ...r }];
       await salvarDia(d);
       f.fechar();
@@ -233,7 +224,7 @@ function editarItem(dataId, id, depois) {
       if (a) {
         const q = C.num(f.el.querySelector('#eiQ').value);
         if (!(q > 0)) return toast('Informe a quantidade.');
-        Object.assign(it, { q, u: f.el.querySelector('#eiU').value }, calcItem(a, q, f.el.querySelector('#eiU').value));
+        Object.assign(it, { q, u: f.el.querySelector('#eiU').value }, C.calcItem(a, q, f.el.querySelector('#eiU').value));
       }
     }
     d.itens = [...d.itens];

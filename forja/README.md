@@ -63,6 +63,17 @@ Endereço: https://meteeees.github.io/Apontamento-/forja/
 - **Planejar**: contas fixas, limites por categoria, metas e projeção dos próximos meses.
 - **Análise**: por categoria, entradas e saídas, regra 50/30/20 e maiores gastos. Exporta em CSV.
 
+### Voz
+
+Fale (ou escreva) do seu jeito e o app faz: "coloca um gasto de 35 reais em alimentação", "paguei a internet", "li 10 páginas",
+"começa 50 minutos de foco em português", "quanto sobra neste mês?". Cada ação mostra o que foi feito, com **Desfazer**, e dá para
+corrigir falando ("era 45", "muda para mercado").
+
+- **Microfone** na barra de cima, nas três áreas, e o atalho "Falar" ao segurar o ícone do Forja.
+- **Opa Forja** (https://meteeees.github.io/Apontamento-/opa-forja/): um segundo ícone que abre já ouvindo. Serve para chamar
+  pelo assistente do celular ("Ok Google, abrir Opa Forja") ou pelo botão lateral, nos aparelhos que deixam escolher um app.
+- Nenhum link executa comando: só a fala ou o texto da pessoa.
+
 ### Mensagens
 
 Mais de 300 frases curtas e sérias, escolhidas pelo momento do dia e pelo que foi feito ou não. Aparecem na tela Hoje,
@@ -87,14 +98,19 @@ nele um código de oito letras que o outro mostra e que vale por 15 minutos.
   horários e quantos aparelhos são, mas não o conteúdo.
 - Mensagens na hora certa: o serviço guarda o endereço de notificação do aparelho e os horários. Não recebe a frase nem o
   motivo dela: quem escolhe a mensagem é o próprio aparelho.
-- O vídeo é processado no próprio aparelho. O app só consegue falar com o próprio site e com o serviço das mensagens e da
+- Voz: quem transforma a fala em texto é o navegador. No Chrome do Android o som passa pelo Google e precisa de internet. O app
+  recebe só o texto, entende no próprio aparelho e não guarda o som. O microfone só liga na tela de voz.
+- O vídeo é processado no próprio aparelho. Fora o reconhecimento de voz, que é do navegador, o app só consegue falar com o próprio site e com o serviço das mensagens e da
   sincronia; qualquer outro envio é bloqueado (inclusive a telemetria da biblioteca de visão).
 
 ## Para quem mexe no código
 
 - Sem etapa de montagem: são módulos JS servidos como estão.
-- **Toda publicação precisa trocar `VERSAO` em `sw.js` e `FORJA_VERSAO` em `index.html`.** O service worker guarda os arquivos
-  por versão; sem isso, os aparelhos continuam na antiga. Arquivo novo entra também na lista do `sw.js`.
+- **Toda publicação precisa trocar `VERSAO` em `sw.js` e em `../opa-forja/sw.js`, e `FORJA_VERSAO` em `index.html`.** Os service
+  workers guardam os arquivos por versão; sem isso, os aparelhos continuam na antiga. Arquivo novo entra também na lista do
+  `sw.js`, e na do Opa Forja se ele usar: ele guarda a própria cópia dos módulos.
+- Voz: `js/voz.js` entende a frase (só texto), `js/voz-acoes.js` faz (com as mesmas gravações das telas) e `js/telas-voz.js`
+  ouve, mostra e responde. O Opa Forja é só uma casca em volta desse painel.
 - Não mudar `start_url` do manifesto nem criar um `id`: o app instalado passaria a ser outro.
 - Todo dado gravado passa por `js/db.js`, que anota o que mudou para a sincronia. Campos que são de um aparelho só ficam em `regra()`.
 - Este repositório é público: nenhum dado pessoal entra aqui. Planos prontos são importados pelo app (link, arquivo ou texto).

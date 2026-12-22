@@ -67,6 +67,9 @@ export const regra = (loja, id) => loja !== 'kv' ? {} : DO_APARELHO.test(id) ? n
 /** Ligada pela sincronia: { vaga, agora, aoGravar }. Sem ela, gravar é só gravar. */
 let sinc = null;
 export const vigiar = v => { sinc = v; };
+/** Conta às outras janelas do app neste aparelho o que foi gravado (com a sincronia ligada, quem conta é ela). */
+let aviso = null;
+export const contarPara = fn => { aviso = fn; };
 /** Quantas gravações já houve. Quem relê o banco confere se alguma entrou no meio. */
 export let gravacoes = 0;
 /** Registros que acabaram de mudar por causa de outro aparelho e que as telas ainda têm na versão antiga: chave → essa versão. */
@@ -105,6 +108,7 @@ async function gravar(ops, { leve = false } = {}) {
     }
   });
   if (mudou) sinc?.aoGravar?.();
+  if (!sinc && aviso) { const l = ops.filter(o => regra(o.loja, o.k)).map(o => `${o.loja}|${o.k}`); if (l.length) aviso(l); }
 }
 
 export const salvar = (loja, obj) => gravar([{ loja, k: obj.id, v: obj }]);
