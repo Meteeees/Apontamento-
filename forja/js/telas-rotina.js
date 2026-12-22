@@ -177,18 +177,19 @@ export function telaRotina(main) {
         <a class="corr ${c.n ? '' : 'zero'}" href="#/rotina/evolucao" aria-label="Corrente de ${c.n} ${c.n === 1 ? 'dia' : 'dias'}">${marcaX()}<b>${c.n}</b></a>
         <a class="ib" href="#/rotina/ajustes" aria-label="Ajustes da rotina">${ico('ajustes')}</a></header>
       ${tira(data)}
+      <div class="duas"><div class="meia">
       ${hoje ? cartaoFrase(c.risco) : ''}
       ${hoje ? cartaoAgora(data) : ''}
       ${vence.map(x => `<a class="card linha-link" href="#/financas">${ico('carteira')}<div><b>Vence ${hoje ? 'hoje' : 'neste dia'}: ${esc(x.d)}</b><small>${reais(x.v)}</small></div>${ico('seta')}</a>`).join('')}
       ${cartaoSono(data)}
       <section><div class="cab fora"><h3>Hábitos</h3><span class="mut peq">${a.total ? `${a.feitos} de ${a.total}` : ''}</span></div>
         ${habs.length ? `<div class="hbs">${habsOrd.map(anelHab).join('')}</div>` : `<div class="card"><p class="mut peq">${R.habitos.length ? 'Nenhum hábito pedido neste dia.' : 'Crie hábitos para marcar aqui todo dia.'}</p>${R.habitos.length ? '' : `<button class="btn s" data-a="habito">${ico('mais')} Criar hábito</button>`}</div>`}</section>
-      <section class="card lts"><div class="cab"><h3>${e.plano ? `${durTxt(e.plano)} de estudo` : 'Seu dia'}</h3><button class="chip" data-a="modo">${ico(modo.ic, 'pq')} ${esc(modo.n)} ${ico('seta', 'pq baixo')}</button></div>
+      </div><div class="meia"><section class="card lts"><div class="cab"><h3>${e.plano ? `${durTxt(e.plano)} de estudo` : 'Seu dia'}</h3><button class="chip" data-a="modo">${ico(modo.ic, 'pq')} ${esc(modo.n)} ${ico('seta', 'pq baixo')}</button></div>
         ${linhaTempo(data)}
         <div class="lt-pe">${data >= hj ? `<button class="btn s mini-b" data-a="replanejar">${ico('adiar')} Atrasei</button>` : ''}<button class="btn s mini-b" data-a="novo">${ico('mais')} Bloco</button></div></section>
       ${pendencias(data)}
       ${hoje ? amanha() : `<button class="btn s" data-a="hoje">${ico('sol')} Voltar para hoje</button>`}
-    </div>`;
+      </div></div></div>`;
     const t = $('.tira', main);
     t.scrollLeft = t.clientWidth * 4;
   };

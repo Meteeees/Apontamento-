@@ -79,7 +79,7 @@ export function telaSincronia(main) {
 
   /** Folha com o código de oito letras. Fecha sozinha quando o outro aparelho entra. */
   async function mostrarCodigo() {
-    const antes = new Set(outros().map(x => x.v)), f = folha(`<h3 class="ft">Juntar outro aparelho</h3><ol class="passos"><li>Abra o Forja no outro aparelho.</li><li>Vá em Ajustes, Sincronia e toque em "Já comecei em outro aparelho".</li><li>Digite este código:</li></ol>
+    const antes = new Set(outros().map(x => x.v)), f = folha(`<h3 class="ft">Juntar outro aparelho</h3><ol class="passos"><li>Abra o Forja no outro aparelho.</li><li>Se for a primeira vez dele, toque em "Já uso o Forja em outro aparelho". Se não, vá em Ajustes, Sincronia, "Já comecei em outro aparelho".</li><li>Digite este código:</li></ol>
       <div class="sc-cod" id="scC" aria-live="polite">Gerando…</div><p class="mut peq centro">Vale por 15 minutos e só serve uma vez. Não passe para ninguém.</p><button class="btn s" data-fechar>Fechar</button>`, { aoFechar: () => clearInterval(vigia) });
     const vigia = setInterval(async () => {
       if (document.hidden) return;

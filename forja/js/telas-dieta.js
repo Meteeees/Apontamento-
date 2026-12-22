@@ -25,7 +25,7 @@ export function telaDieta(main) {
     main.innerHTML = `<div class="pag">
       <header class="topo"><h1>Dieta</h1>
         <div class="nav-data"><button class="ib s" data-a="ant" aria-label="Dia anterior">${ico('voltar')}</button><b>${esc(rotData)}</b><button class="ib s" data-a="prox" aria-label="Próximo dia" ${hoje ? 'disabled' : ''}>${ico('seta')}</button></div></header>
-      <div class="card resumo-dieta">
+      <div class="duas"><div class="meia"><div class="card resumo-dieta">
         ${anel(t.k / m.kcal, { tam: 132, esp: 12, cor: t.k > m.kcal * 1.05 ? 'var(--bad)' : 'var(--acc)', html: `<b>${Math.round(t.k)}</b><small>de ${m.kcal} kcal</small>` })}
         <div class="macros">
           <p class="restam">${t.k <= m.kcal ? `Restam <b>${Math.round(m.kcal - t.k)}</b> kcal` : `<b>${Math.round(t.k - m.kcal)}</b> kcal acima`}</p>
@@ -39,14 +39,14 @@ export function telaDieta(main) {
         <div class="copos">${Array.from({ length: Math.max(8, Math.ceil(m.agua / 250)) }, (_, i) => `<i class="${(d.agua || 0) >= (i + 1) * 250 ? 'on' : (d.agua || 0) > i * 250 ? 'meio' : ''}"></i>`).join('')}</div>
         <div class="lin4"><button class="btn s mini-b" data-a="agua" data-ml="-250" aria-label="Tirar 250 ml">${ico('menos')}</button><button class="btn s mini-b" data-a="agua" data-ml="200">+200</button><button class="btn s mini-b" data-a="agua" data-ml="300">+300</button><button class="btn s mini-b" data-a="agua" data-ml="500">+500</button></div>
       </div>
-      ${REFS.map(([ref, nome, ic]) => {
+      </div><div class="meia">${REFS.map(([ref, nome, ic]) => {
         const its = d.itens.filter(i => i.ref === ref), tk = its.reduce((a, i) => a + i.k, 0), tp = its.reduce((a, i) => a + i.p, 0);
         return `<div class="card refeicao"><div class="cab"><h3>${ico(ic)} ${nome}</h3><span class="mut peq">${its.length ? `${Math.round(tk)} kcal · ${Math.round(tp)} g prot.` : ''}</span></div>
           ${its.map(i => `<button class="item" data-a="item" data-id="${i.id}"><div class="item-t"><b>${esc(i.n)}</b><small>${esc(qtdTxt(i))}</small></div><span class="num">${Math.round(i.k)}<small> kcal</small></span></button>`).join('')}
           <button class="btn s mini-b add-ref" data-a="add" data-ref="${ref}">${ico('mais')} Adicionar</button></div>`;
       }).join('')}
       ${!d.itens.length && ontem.itens.length ? `<button class="btn s" data-a="copiar">${ico('copiar')} Repetir as refeições de ${hoje ? 'ontem' : 'do dia anterior'}</button>` : ''}
-      <p class="mut peq centro">Meta: ${m.kcal} kcal (${S.perfil.objetivoPeso === 'perder' ? 'déficit para perder gordura' : S.perfil.objetivoPeso === 'ganhar' ? 'superávit para ganhar massa' : 'manutenção'}). Ajuste em ${ico('ajustes', 'pq')} Ajustes.</p>
+      </div></div><p class="mut peq centro">Meta: ${m.kcal} kcal (${S.perfil.objetivoPeso === 'perder' ? 'déficit para perder gordura' : S.perfil.objetivoPeso === 'ganhar' ? 'superávit para ganhar massa' : 'manutenção'}). Ajuste em ${ico('ajustes', 'pq')} Ajustes.</p>
     </div>`;
   };
   main.onclick = async e => {

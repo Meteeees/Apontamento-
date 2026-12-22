@@ -208,13 +208,13 @@ function telaHoje() {
     <header class="topo"><div><div class="mut peq">${esc(fmtData(Date.now()))}</div><h1>${saud}${p.nome ? ', ' + esc(p.nome.split(' ')[0]) : ''}</h1></div>
       <a class="ib" href="#/ajustes" aria-label="Perfil e ajustes">${ico('ajustes')}</a></header>
     <button class="btn s so-instalar" data-a="instalar">${ico('baixar')} Instalar o Forja na tela inicial</button>
-    ${cardTreino}
+    <div class="duas"><div class="meia">${cardTreino}
     <div class="card">
       <div class="cab"><h3>Recuperação muscular</h3><a class="lnk" href="#/treino/gerar">Gerar treino ${ico('seta')}</a></div>
       <div class="mapa">${mapaCorpo(Object.fromEntries(Object.entries(rec).map(([k, v]) => [k, v >= 98 ? 'var(--corpo2)' : corRec(v)])))}</div>
       <div class="legenda"><span><i style="background:${corRec(20)}"></i>cansado</span><span><i style="background:${corRec(65)}"></i>recuperando</span><span><i style="background:${corRec(92)}"></i>quase pronto</span><span><i style="background:var(--corpo2)"></i>descansado</span></div>
       ${recBaixos(rec)}
-    </div>
+    </div></div><div class="meia">
     <div class="grade2">
       <a class="card mini" href="#/dieta">
         <div class="rot">${ico('fogo')} Calorias</div>
@@ -243,7 +243,7 @@ function telaHoje() {
       <div class="semana">${semana.map(x => `<div class="${x.feito ? 'on' : ''} ${x.hoje ? 'hj' : ''}"><small>${x.n}</small><i>${x.feito ? ico('check') : ''}</i></div>`).join('')}</div>
       <p class="mut peq">${semana.filter(x => x.feito).length} de ${p.diasSemana} treinos planejados</p>
     </div>
-    <div class="card dica">${ico('info')}<p>${esc(DICAS[Math.floor(Date.now() / 864e5) % DICAS.length])}</p></div>
+    <div class="card dica">${ico('info')}<p>${esc(DICAS[Math.floor(Date.now() / 864e5) % DICAS.length])}</p></div></div></div>
   </div>`;
 
   main.onclick = async e => {

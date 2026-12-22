@@ -49,7 +49,7 @@ export function telaHabitos(main) {
     };
     main.innerHTML = `<div class="pag"><header class="topo"><h1>Hábitos</h1><button class="ib" data-a="novo" aria-label="Novo hábito">${ico('mais')}</button></header>
       ${hs.length ? `${seg('modo', [['semana', 'Semana'], ['grade', 'Últimos 4 meses']], modoLista)}
-        ${hs.map(cartao).join('')}
+        <div class="lista2">${hs.map(cartao).join('')}</div>
         <button class="btn s" data-a="novo">${ico('mais')} Novo hábito</button>
         ${hs.length > 1 ? `<button class="btn s" data-a="ordem">${ico('trocar')} Mudar a ordem</button>` : ''}
         <div class="card dica">${ico('info')}<p>Toque no dia para marcar. Segure para ver mais opções: pular, falhou, valor. Pular não quebra a corrente.</p></div>`

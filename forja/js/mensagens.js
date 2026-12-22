@@ -440,7 +440,7 @@
     const sem = longe ? (ctx.x ? 0 : (ctx.sem || 0) + 1) + longe - 1 : ctx.sem || 0; // dias seguidos sem X, sem contar hoje
     return {
       min, acorda: j[0], dorme: j[1], longe, x: hj && !!ctx.x, domingo: dt.getDay() === 1, fin: !!ctx.fin, estuda: vem.some(x => x.cat === 'estudo'), treina: vem.some(x => x.cat === 'treino'),
-      sem: sem || null, fora: longe >= 2 ? longe : null, corrente: longe <= 1 && ctx.corrente >= 3 ? ctx.corrente : null, falta: hj ? ctx.falta || null : null,
+      sem: hj && ctx.x ? null : sem || null, fora: longe >= 2 ? longe : null, corrente: longe <= 1 && ctx.corrente >= 3 ? ctx.corrente : null, falta: hj ? ctx.falta || null : null,
       norte: arrumarNorte(cfg.norte) || null, acordar: agenda?.dias?.[am] ? hm(agenda.dias[am].j[0]) : null, prova: ctx.prova?.nome || null, dias: dias > 0 ? dias : null, semdata: ctx.prova && !ctx.prova.data ? '' : null,
       bloco: b?.t || null, hora: b ? hm(b.ini) : null
     };

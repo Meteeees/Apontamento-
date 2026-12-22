@@ -223,7 +223,7 @@ body.arrastando { -webkit-user-select: none; user-select: none; }
 .linha-pl { display: flex; gap: 13px; align-items: flex-start; } .linha-pl p { margin: 2px 0 0; }
 .perg { padding: 13px 0; border-top: 1px solid var(--line); } .perg > b { font-size: 14.5px; font-weight: 650; display: block; margin-bottom: 8px; } .perg p { margin: 6px 0 0; } .lin-q { display: flex; align-items: center; gap: 8px; } .lin-q input { width: 84px; min-height: 42px; text-align: center; border-radius: 12px; border: 1px solid var(--line); background: var(--card2); font-size: 16px; outline: none; } .lin-q input:focus { border-color: var(--acc); }
 
-@media (max-width: 359px) { #areas a { font-size: 13px; gap: 5px; } .hbs { gap: 12px 2px; } .valor-g { font-size: 38px; } .lt { grid-template-columns: 38px 40px minmax(0, 1fr) 36px; column-gap: 6px; } }
+@media (max-width: 359px) { #areas a { font-size: 13px; gap: 5px; } .hb > b { -webkit-line-clamp: 3; } .hbs { gap: 12px 2px; } .valor-g { font-size: 38px; } .lt { grid-template-columns: 38px 40px minmax(0, 1fr) 36px; column-gap: 6px; } }
 @media (min-width: 600px) { .tira { margin: -2px 0 0; } .tira-s { padding: 0; } .gs-cab, .gs { margin: 0; } }
 
 /* ---------- mensagens: preto, osso e vermelho escuro ---------- */
@@ -254,3 +254,16 @@ body.arrastando { -webkit-user-select: none; user-select: none; }
 .sc-vai > svg.i { animation: gira 1.4s linear infinite; color: var(--acc); } @keyframes gira { to { transform: rotate(360deg); } }
 .erro-t { color: var(--bad); font-size: 14px; min-height: 20px; margin: 8px 0; }
 .fc-m { display: flex; align-items: baseline; gap: 8px; margin: 2px 0 0; } .fc-m b { font-size: 26px; font-stretch: 78%; }
+
+/* telas largas (tablet e computador): as metades de cada tela ficam lado a lado; no celular, uma embaixo da outra */
+.duas, .meia, .lista2 { display: contents; }
+@media (min-width: 740px) {
+  #main { max-width: 660px; }
+  #main:has(.duas, .lista2, .larga) { max-width: 1080px; }
+  .duas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 14px; align-items: start; }
+  .meia { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+  .lista2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 14px; align-items: start; }
+  .pag { padding-left: 16px; padding-right: 16px; }
+  .larga .gb span { font-size: 12.5px; }
+  .meia .chips.rolar { flex-wrap: wrap; overflow: visible; }
+}

@@ -160,7 +160,7 @@ export function telaFoco(main) {
     }
     const ss = K.sessoesDe(hj), d30 = K.desempenho(30), tot30 = R.materias.reduce((a, m) => a + d30[m.id].min, 0), fraca = K.matFraca(), prova = R.cfg.prova;
     const soltas = R.sessoes.filter(s => !matDe(s.mat) && s.data > somaDias(hj, -30)).reduce((a, s) => a + s.min, 0), maxM = Math.max(1, ...R.materias.map(m => d30[m.id].min));
-    main.innerHTML = `<div class="pag"><header class="topo"><h1>Foco</h1><div class="hj-e"><b>${durTxt(e.min)}</b><small>${e.plano ? `de ${durTxt(e.plano)} hoje` : 'hoje'}</small></div></header>
+    main.innerHTML = `<div class="pag"><header class="topo"><h1>Foco</h1><div class="hj-e"><b>${durTxt(e.min)}</b><small>${e.plano ? `de ${durTxt(e.plano)} hoje` : 'hoje'}</small></div></header><div class="duas"><div class="meia">
       <div class="card foco-c">
         ${bl && !semBloco ? `<div class="fc-b" style="--c:${K.corBloco(bl)}">${bolha(K.iconeBloco(bl), K.corBloco(bl), 'p')}<span><b>${esc(bl.t)}</b><small>${bl.ini != null ? `${hm(bl.ini)} às ${hm(bl.ini + bl.dur)}` : durTxt(bl.dur)}</small></span><button class="ib s" data-a="sembloco" aria-label="Estudar sem ligar ao bloco">${ico('x')}</button></div>` : ''}
         ${R.materias.length ? fichas('mat', [...R.materias.map(m => [m.id, m.n, m.cor]), ['', 'Mista']], mat || '') : `<button class="btn s" data-a="mat">${ico('mais')} Criar as matérias</button>`}
@@ -169,12 +169,12 @@ export function telaFoco(main) {
         <button class="btn p grande-b" data-a="comecar">${ico('play')} Começar</button>
         <button class="lnk centro-l" data-a="mao">${ico('lapis', 'pq')} Registrar sem cronômetro</button></div>
       ${ss.length ? `<div class="card"><div class="cab"><h3>Hoje</h3><span class="mut peq">${e.q ? `${e.q} questões · ${Math.round(e.c / e.q * 100)}%` : `${ss.length} ${ss.length === 1 ? 'sessão' : 'sessões'}`}</span></div>${ss.map(linhaSessao).join('')}</div>` : ''}
-      ${prova ? cartaoProva(prova) : ''}
+      </div><div class="meia">${prova ? cartaoProva(prova) : ''}
       <div class="card"><div class="cab"><h3>Matérias <small class="mut">30 dias</small></h3><button class="lnk" data-a="mat">${ico('mais')} Matéria</button></div>
         ${R.materias.map(m => { const x = d30[m.id]; return `<button class="mt-l" data-mat="${m.id}"><span>${ico(m.ic, 'pq')}${esc(m.n)}${fraca?.id === m.id ? ' <em class="tag-f">mais fraca</em>' : ''}</span><small class="num">${durTxt(x.min)}${x.q ? ` · ${Math.round(x.pct * 100)}% de ${x.q}` : ''}</small><div class="barra"><i style="width:${(x.min / maxM * 100).toFixed(0)}%;background:${m.cor}"></i></div></button>`; }).join('') || '<p class="mut peq">Crie as matérias para ver horas e acertos de cada uma.</p>'}
         ${tot30 + soltas ? `<p class="mut peq">Total: ${durTxt(tot30 + soltas)} em 30 dias${soltas ? ` (${durTxt(soltas)} sem matéria)` : ''}.</p>` : ''}</div>
       ${prova ? '' : `<button class="btn s" data-a="prova">${ico('bandeira')} Contar os dias para uma prova</button>`}
-      ${R.sessoes.length > ss.length ? `<button class="btn s" data-a="hist">${ico('lista')} Todas as sessões</button>` : ''}</div>`;
+      ${R.sessoes.length > ss.length ? `<button class="btn s" data-a="hist">${ico('lista')} Todas as sessões</button>` : ''}</div></div></div>`;
   };
   const pulso = () => {
     const f = focoAgora(R.foco), t = $('#fcT', main);
