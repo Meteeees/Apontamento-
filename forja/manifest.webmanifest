@@ -16,6 +16,7 @@
     { "src": "icones/icone-mascara-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
   "shortcuts": [
+    { "name": "Falar com o Forja", "short_name": "Falar", "url": "./#/voz" },
     { "name": "Rotina de hoje", "short_name": "Rotina", "url": "./#/rotina" },
     { "name": "Foco nos estudos", "short_name": "Foco", "url": "./#/rotina/foco" },
     { "name": "Finanças", "short_name": "Finanças", "url": "./#/financas" },

@@ -277,10 +277,10 @@ export const ritmoMes = ym => { const hj = iso(); return ym < ymDe(hj) ? 1 : ym 
 // ---------- lançar mais rápido ----------
 const norm = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 const PISTAS = [
-  ['mercado', 'mercadinho supermercado atacad atacarejo feira hortifruti acougue mercado'], ['comer', 'ifood lanche pizza almoco janta jantar restaurante padaria cafe hamburg acai marmita sorvete salgado coxinha espetinho'],
-  ['transporte', 'uber 99 onibus passagem gasolina combustivel posto estacionamento moto taxi'], ['contas', 'luz energia agua internet celular recarga gas telefone'], ['casa', 'aluguel condominio movel faxina conserto'],
-  ['saude', 'farmacia remedio medico dentista exame consulta'], ['esporte', 'academia whey creatina suplemento jiu quimono kimono'], ['estudos', 'curso livro apostila inscricao concurso xerox papelaria caneta faculdade'],
-  ['lazer', 'cinema jogo bar cerveja festa show praia viagem'], ['compras', 'roupa tenis camisa shopee amazon shein livre presente celular'], ['assinaturas', 'netflix spotify prime disney hbo max youtube icloud google one chatgpt claude'],
+  ['mercado', 'mercadinho supermercado atacad atacarejo feira hortifruti acougue mercado'], ['comer', 'ifood lanche lanchonete pizza almoc janta jantar jantei restaurante padaria cafe hamburg acai marmita sorvete salgado coxinha espetinho comida alimentacao refeic pastel garrafa'],
+  ['transporte', 'uber 99 onibus passagem gasolina combustivel posto estacionamento moto taxi etanol pedagio oficina pneu'], ['contas', 'luz energia agua internet celular recarga gas telefone'], ['casa', 'aluguel condominio movel faxina conserto'],
+  ['saude', 'farmacia remedio medico dentista exame consulta'], ['esporte', 'academia whey creatina suplemento jiu jiu-jitsu quimono kimono luta natacao futebol'], ['estudos', 'curso livro apostila inscricao concurso xerox papelaria caneta faculdade'],
+  ['lazer', 'cinema jogo bar cerveja festa show praia viagem balada ingresso'], ['presentes', 'presente presentes'], ['compras', 'roupa tenis camisa calca sapato shopee amazon shein livre celular notebook'], ['assinaturas', 'netflix spotify prime disney hbo max youtube icloud google one chatgpt claude'],
   ['pets', 'racao veterinario petshop'], ['salario', 'salario pagamento adiantamento'], ['horaextra', 'hora extra horas'], ['bicos', 'bico freela diaria servico']
 ];
 /** Sugere a categoria pelo que a pessoa já lançou com o mesmo nome ou por palavras conhecidas. */

@@ -4,7 +4,9 @@ import { $, esc, ico, toast, toastAcao, folha, ir, escolher, confirmar, bolha, s
 import { CORES } from './rotina-estado.js';
 import { F, TIPOS_CONTA, temFinancas, catDe, contaDe, metaDe, ehCartao, salvarLanc, apagarLanc, salvarFixo, salvarConta, apagarConta, garantirConta, salvarCfgF } from './fin-estado.js';
 import * as M from './fin-calc.js';
+import { pagarFixa, repetirLanc, avisoLimite } from './fin-lancar.js';
 import { linhas } from './graficos.js';
+import { ondeFica } from './sincronia.js';
 import { editarFixo } from './telas-fin-plano.js';
 import { baixar } from './agenda.js';
 
@@ -37,13 +39,7 @@ const parcTxt = p => p ? (p.n > 1 ? `parcela ${p.k} de ${p.n}` : '') : '';
 
 // ---------------- pagar conta fixa ----------------
 /** Transforma a previsão do mês em lançamento. */
-export async function pagar(i, { v = i.v, data = null, conta = null } = {}) {
-  const c = conta || i.conta || (await garantirConta()).id, hj = iso();
-  const quando = data || (ymDe(hj) === i.ym || i.data > hj ? hj : i.data);
-  const l = await salvarLanc({ t: i.t, v, data: quando, d: i.d, cat: i.cat || null, conta: c, para: i.para || null, ok: true, fixo: i.fx.id, ym: i.ym, ...(i.parc ? { parc: i.parc } : {}) });
-  avisarMenus();
-  return l;
-}
+export async function pagar(i, op) { const l = await pagarFixa(i, op); avisarMenus(); return l; }
 export async function alternarPaga(i, depois) {
   if (i.lanc) { const l = { ...i.lanc }; await apagarLanc(l.id); avisarMenus(); depois(); toastAcao(`${nomeItem(l)} voltou para a lista.`, 'Desfazer', async () => { await salvarLanc(l); depois(); }); return; }
   const l = await pagar(i);
@@ -147,7 +143,7 @@ function vazia(main) {
     <div class="card destaque"><div class="rot">${ico('carteira')} Comece por aqui</div><h2>Quanto sobra no mês?</h2><p class="mut">Cadastre o que entra e o que sai todo mês. O app calcula a sobra, avisa o que vence e mostra os próximos 12 meses.</p>
       <a class="btn p" href="#/plano">${ico('subir')} Usar um plano pronto</a></div>
     <button class="btn s" data-a="r">${ico('cedula')} Cadastrar meu salário</button><button class="btn s" data-a="d">${ico('trocar')} Cadastrar uma conta fixa ou parcela</button><button class="btn s" data-a="l">${ico('mais')} Lançar um gasto</button>
-    <div class="card dica">${ico('cadeado')}<p>Seus números ficam só neste aparelho. Nada vai para a internet e o app não pede senha de banco.</p></div></div>`;
+    <div class="card dica">${ico('cadeado')}<p>${ondeFica()} O app não pede senha de banco.</p></div></div>`;
   const vai = () => telaFinancas(main);
   main.onclick = e => { const a = e.target.closest('[data-a]')?.dataset.a; if (a === 'r') editarFixo({ t: 'r', d: 'Salário', cat: 'salario' }, vai, true); if (a === 'd') editarFixo(null, vai); if (a === 'l') abrirLancar({ depois: vai }); };
 }
@@ -217,17 +213,12 @@ export function abrirLancar({ lanc = null, t = 'd', conta = null, para = null, c
     if (ehCartao(l.conta)) l.ok = true;
     let msg = { d: 'Gasto', r: 'Receita', x: 'Transferência', g: 'Valor', u: 'Resgate' }[l.t] + ({ d: ' lançado', r: ' lançada', x: ' lançada', g: ' guardado', u: ' lançado' }[l.t]) + `: ${reais(l.v)}.`, desfaz;
     if (novo && (parcelas > 1 || todoMes)) {
-      const ym = ymDe(l.data), dia = +l.data.slice(8), parte = Math.floor(l.v / parcelas), resto = l.v - parte * parcelas;
-      const fx = await salvarFixo({ t: l.t, v: todoMes ? l.v : parte, d: l.d || catDe(l.cat)?.n, cat: l.cat, conta: l.conta, dia, de: ym, ...(todoMes ? {} : { n: parcelas, exc: resto ? { [ym]: { v: parte + resto } } : undefined }) });
-      // a primeira já saiu hoje (no cartão, quem cuida é a fatura)
-      let l1 = null;
-      if (!ehCartao(l.conta) && l.ok !== false && l.data <= iso()) l1 = await pagar({ ...M.ocorrencia(fx, ym), t: fx.t, d: fx.d, cat: fx.cat, conta: fx.conta, fx, ym }, { data: l.data });
-      msg = todoMes ? 'Agora repete todo mês.' : `${parcelas}x de ${reais(parte)}.`;
-      desfaz = async () => { const { apagarFixo } = await import('./fin-estado.js'); if (l1) await apagarLanc(l1.id); await apagarFixo(fx.id); };
+      const r = await repetirLanc(l, { parcelas, todoMes });
+      msg = todoMes ? 'Agora repete todo mês.' : `${parcelas}x de ${reais(r.parte)}.`;
+      desfaz = r.desfaz;
     } else { const s = await salvarLanc(l); desfaz = async () => { if (lanc) await salvarLanc(lanc); else await apagarLanc(s.id); }; }
     avisarMenus();
-    const lim = l.t === 'd' && M.limites(ymDe(l.data)).find(y => y.cat.id === l.cat);
-    if (lim && lim.pct >= 0.8) msg += lim.resta >= 0 ? ` ${lim.cat.n}: restam ${reais(lim.resta)} do limite.` : ` ${lim.cat.n} passou ${reais(-lim.resta)} do limite.`;
+    const lim = avisoLimite(l); if (lim) msg += ' ' + lim;
     f.fechar(() => { depois(); toastAcao(msg, 'Desfazer', async () => { await desfaz(); avisarMenus(); depois(); }); });
   });
 }

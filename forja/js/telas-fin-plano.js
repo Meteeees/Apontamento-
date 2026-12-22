@@ -2,6 +2,7 @@
 import { iso, deIso } from './calc.js';
 import { $, esc, ico, toast, toastAcao, folha, escolher, confirmar, bolha, seg, fichas, tocarSeg, valorSeg, campoCores, campoIcones, parametros, avisarMenus, aoAtualizar } from './ui.js';
 import { linkSinc } from './telas-sincronia.js';
+import { ondeFica } from './sincronia.js';
 import { CORES } from './rotina-estado.js';
 import { F, TIPOS_CONTA, catDe, metaDe, salvarFixo, apagarFixo, salvarMeta, apagarMeta, salvarCat, salvarCenarios, salvarCfgF } from './fin-estado.js';
 import * as M from './fin-calc.js';
@@ -240,7 +241,7 @@ export function telaAjustesFin(main) {
       ${['d', 'r'].map(t => `<section class="card"><div class="cab"><h3>Categorias de ${t === 'd' ? 'gastos' : 'receitas'}</h3><button class="lnk" data-a="cat" data-t="${t}">${ico('mais')} Categoria</button></div><div class="cats ver">${F.cats.filter(c => c.t === t && !c.arq).map(c => `<button type="button" data-cat="${c.id}" style="--c:${c.cor}"><span>${ico(c.ic)}</span><small>${esc(c.n)}</small></button>`).join('')}</div></section>`).join('')}
       <a class="card linha-link" href="#/plano">${ico('subir')}<div><b>Usar um plano pronto</b><small>Importa contas, metas e rotina de um arquivo ou link</small></div>${ico('seta')}</a>
       ${linkSinc()}<a class="card linha-link" href="#/dados">${ico('cofre')}<div><b>Dados e backup</b><small>Guardar uma cópia, restaurar ou apagar</small></div>${ico('seta')}</a>
-      <div class="card dica">${ico('cadeado')}<p>Tudo fica só neste aparelho. O app não se conecta ao banco nem envia nada.</p></div></div>`;
+      <div class="card dica">${ico('cadeado')}<p>${ondeFica()} O app não se conecta ao banco.</p></div></div>`;
   };
   desenhar();
   aoAtualizar(desenhar);

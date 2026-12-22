@@ -1,12 +1,13 @@
 /* Rotina › Foco: cronômetro de estudo (livre ou pomodoro), registro de questões, matérias e a contagem para a prova. */
 import { iso, somaDias, deIso, numDia, fmtN, num } from './calc.js';
 import { $, esc, ico, toast, toastAcao, folha, confirmar, fichas, seg, tocarSeg, valorSeg, campoCores, campoIcones, bolha, parametros, fmtRelogio, temFolha, avisarMenus, aoAtualizar } from './ui.js';
-import { R, CORES, matDe, salvarFoco, salvarSessao, apagarSessao, salvarMaterias, salvarCfg } from './rotina-estado.js';
+import { R, CORES, matDe, copiaDia, salvarFoco, salvarSessao, apagarSessao, salvarMaterias, salvarCfg } from './rotina-estado.js';
 import * as K from './rotina-calc.js';
-import { copiaDia, gravarDia } from './telas-rotina.js';
+import { gravarDia } from './telas-rotina.js';
 import { avisar } from './avisos.js';
 import { uid } from './estado.js';
 import { sinc, agora, meu, sincronizar } from './sincronia.js';
+import { naFase, focoAgora, tempoFoco, comecarFoco, pausarFoco, blocoDeEstudo } from './foco.js';
 
 const { hm, durTxt } = K;
 export const TIPOS = [['questoes', 'Questões', 'lapis'], ['teoria', 'Teoria', 'livro'], ['revisao', 'Revisão', 'trocar'], ['simulado', 'Simulado', 'tempo'], ['redacao', 'Redação', 'redacao']];
@@ -14,24 +15,6 @@ const tipoN = t => TIPOS.find(x => x[0] === t)?.[1] || 'Estudo';
 const ICONES_M = ['letras', 'calculadora', 'monitor', 'justica', 'livro', 'capelo', 'lapis', 'redacao', 'planta', 'luz', 'regua', 'musica', 'aviao', 'coracao', 'banco', 'estrela'];
 
 // ---------------- cronômetro ----------------
-/*
- * R.foco = { id (vira o id da sessão), desde, modo, mat, tipo, bloco, alvo (min), feitos (ms de foco já fechados), seg: { ini, acum }, pausado, fase, ciclos, avisou,
- *   ap: aparelho em que a pessoa mexeu por último, apos: id do contador anterior }
- * O tempo sai da hora do relógio, então continua certo com o app fechado, com a tela apagada ou visto de outro aparelho.
- * Só o aparelho "ap" toca e grava as trocas de fase. Os outros calculam a mesma coisa e mostram; se o "ap" não der sinal
- * (tela apagada, app fechado), toca o que estiver aberto.
- */
-const naFase = (f, t = agora()) => f.seg.acum + (f.pausado ? 0 : Math.max(0, t - f.seg.ini));
-/** O contador como ele está agora: passa as fases do pomodoro que já terminaram. */
-export function focoAgora(f, t = agora()) {
-  if (!f || f.pausado || f.modo !== 'pomo') return f;
-  let x = f, fim = f.seg.ini + R.cfg.foco * 6e4 - f.seg.acum;
-  if (f.fase === 'foco') { if (t < fim) return f; x = { ...f, feitos: f.feitos + R.cfg.foco * 6e4, ciclos: (f.ciclos || 0) + 1, fase: 'pausa', seg: { ini: fim, acum: 0 } }; }
-  fim = x.seg.ini + R.cfg.pausa * 6e4 - x.seg.acum;
-  return t < fim ? x : { ...x, fase: 'foco', pausado: true, seg: { ini: fim, acum: 0 } };
-}
-export const tempoFoco = (f, t = agora()) => { const x = focoAgora(f, t); return x.feitos + (x.fase === 'foco' ? naFase(x, t) : 0); };
-
 let trava = null;
 async function telaAcesa(liga) {
   try {
@@ -99,18 +82,11 @@ export function retomarFoco() {
   conferir();
   relogio = setInterval(() => { conferir(); for (const e of document.querySelectorAll('[data-foco]')) if (R.foco) e.textContent = relogioFoco(); }, 1000);
 }
+addEventListener('fj-foco', retomarFoco); // começou, pausou ou terminou por voz
 if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if (!document.hidden && R.foco && !R.foco.pausado) { telaAcesa(true); conferir(); } });
 
-async function comecar({ mat, tipo, bloco, alvo, modo, lembra = true }) {
-  const t = agora();
-  await salvarFoco({ id: 's-' + uid(), apos: R.focoFim, desde: t, modo, mat: mat || null, tipo, bloco: bloco || null, alvo: alvo || 0, feitos: 0, seg: { ini: t, acum: 0 }, pausado: false, fase: 'foco', ciclos: 0 });
-  if (lembra && R.cfg.modoFoco !== modo) await salvarCfg({ modoFoco: modo });
-  retomarFoco(); avisarMenus();
-}
-async function pausar() {
-  const x = focoAgora(R.foco), t = agora(), f = x.pausado ? { ...x, seg: { ...x.seg, ini: t }, pausado: false } : { ...x, seg: { ini: t, acum: naFase(x, t) }, pausado: true };
-  await salvarFoco(f); telaAcesa(!f.pausado);
-}
+async function comecar(op) { await comecarFoco(op); retomarFoco(); avisarMenus(); }
+async function pausar() { await pausarFoco(); telaAcesa(!R.foco.pausado); }
 /** Começou outro contador em outro aparelho enquanto este corria aqui sem internet: o tempo daqui vira uma sessão, para não se perder. */
 export async function focoTrocado(antes) {
   const f = R.foco;
@@ -156,11 +132,7 @@ export function registrarEstudo({ s = null, id = null, min = 0, mat = null, tipo
   });
 }
 
-/** Bloco de estudo de agora (ou o próximo do dia) para já vir escolhido. */
-function blocoSugerido() {
-  const id = parametros().get('b'), hj = iso(), bs = K.blocosDoDia(hj).filter(b => b.cat === 'estudo' && !K.blocoFeito(b, hj));
-  return K.blocosDoDia(hj).find(b => b.id === id) || bs.find(b => K.fase(b, hj) === 'agora') || bs.find(b => K.fase(b, hj) === 'solto') || bs.find(b => K.fase(b, hj) === 'vem' && b.ini - K.agoraMin() <= 90) || null;
-}
+const blocoSugerido = () => blocoDeEstudo(parametros().get('b'));
 
 // ---------------- a tela ----------------
 export function telaFoco(main) {

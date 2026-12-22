@@ -5,11 +5,13 @@ import * as C from './calc.js';
 import { iso, somaDias, deIso } from './calc.js';
 import { $, esc, ico, toast, toastAcao, folha, ir, escolher, perguntar, bolha, marcaX, seg, fichas, tocarSeg, valorSeg, campoCores, campoIcones, toqueLongo, parametros, temFolha, avisarMenus, aoAtualizar } from './ui.js';
 import { cartaoFrase } from './telas-mensagens.js';
-import { R, MODOS, CATS, CORES, NEUTRA, temRotina, diaR, matDe, salvarDiaR, salvarBloco, apagarBloco, salvarTarefa, apagarTarefa, salvarHabitos, passarMarcas } from './rotina-estado.js';
+import { R, MODOS, CATS, CORES, NEUTRA, temRotina, diaR, copiaDia, matDe, salvarDiaR, salvarBloco, apagarBloco, salvarTarefa, apagarTarefa, salvarHabitos, passarMarcas } from './rotina-estado.js';
 import * as K from './rotina-calc.js';
 import { contasDoMes, reais } from './fin-calc.js';
 import { SUGESTOES, editarHabito, folhaHabito } from './telas-habitos.js';
-import { focoAgora, relogioFoco } from './telas-foco.js';
+import { relogioFoco } from './telas-foco.js';
+import { focoAgora } from './foco.js';
+import { ondeFica } from './sincronia.js';
 
 const { hm, hmInput, deHm, durTxt } = K;
 const MES_L = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
@@ -17,7 +19,6 @@ const FEIRA = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sá
 const modoN = id => MODOS.find(m => m.id === id) || MODOS[0];
 export const diaTxt = data => { const h = iso(); return data === h ? 'Hoje' : data === somaDias(h, 1) ? 'Amanhã' : data === somaDias(h, -1) ? 'Ontem' : FEIRA[K.dow(data)][0].toUpperCase() + FEIRA[K.dow(data)].slice(1); };
 const dataTxt = data => { const d = deIso(data); return `${FEIRA[d.getDay()]}, ${d.getDate()} de ${MES_L[d.getMonth()]}`; };
-export const copiaDia = data => { const d = structuredClone(diaR(data)); d.b ||= {}; d.h ||= {}; d.p ||= {}; return d; };
 
 // ---------------- marcar ----------------
 /** Grava o dia e comemora quando ele acaba de ganhar o X. */
@@ -233,7 +234,7 @@ export function telaRotina(main) {
 function vazia(main) {
   main.innerHTML = `<div class="pag"><header class="topo"><h1>Rotina</h1></header>
     <div class="card destaque"><div class="rot">${ico('habitos')} Comece por aqui</div><h2>Hábitos, horários e foco no mesmo lugar</h2>
-      <p class="mut">Marque o X do dia, veja o que vem agora e acompanhe o estudo. Tudo fica só neste aparelho.</p>
+      <p class="mut">Marque o X do dia, veja o que vem agora e acompanhe o estudo. ${ondeFica()}</p>
       <a class="btn p" href="#/plano">${ico('subir')} Usar um plano pronto</a></div>
     <div class="card"><h3>Escolha alguns hábitos</h3><p class="mut peq">Dá para mudar tudo depois.</p>
       <div class="chips sel" id="sug">${SUGESTOES.map((h, i) => `<button type="button" class="chip" data-i="${i}" aria-pressed="false">${ico(h.ic, 'pq')} ${esc(h.nome)}</button>`).join('')}</div>

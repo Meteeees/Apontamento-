@@ -1,17 +1,18 @@
 /* Service worker do Forja: deixa o app funcionando offline.
    Só apaga caches que começam com "fj-" (os outros apps do site têm os seus).
    Troque VERSAO a cada publicação: é isso que faz o app instalado baixar os arquivos novos. */
-const VERSAO = 'fj-2026-12-22';
+const VERSAO = 'fj-2026-12-22b';
 importScripts('js/mensagens.js?v=' + VERSAO); // as frases e a escolha de qual mostrar (FORJA_MSG)
 const CACHE_IA = 'fj-ia-1.4.0'; // arquivos da IA (~30 MB): guardados na primeira vez que o corretor é usado
 const ARQUIVOS = [
-  './', 'index.html', 'css/areas.css', 'manifest.webmanifest', 'fontes/archivo-latin.woff2',
+  './', 'index.html', 'css/areas.css', 'css/voz.css', 'manifest.webmanifest', 'fontes/archivo-latin.woff2',
   'icones/icone.svg', 'icones/icone-192.png', 'icones/icone-512.png', 'icones/icone-mascara-512.png', 'icones/apple-touch-icon.png',
   'js/app.js', 'js/ui.js', 'js/db.js', 'js/estado.js', 'js/calc.js', 'js/exercicios.js', 'js/alimentos.js',
   'js/telas-treino.js', 'js/telas-dieta.js', 'js/telas-ia.js', 'js/ia.js',
   'js/rotina-estado.js', 'js/rotina-calc.js', 'js/telas-rotina.js', 'js/telas-habitos.js', 'js/telas-semana.js', 'js/telas-foco.js', 'js/telas-evolucao.js', 'js/agenda.js',
   'js/mensagens.js', 'js/fusao.js', 'js/servico.js', 'js/sincronia.js', 'js/telas-sincronia.js', 'js/avisos.js', 'js/telas-mensagens.js', 'icones/aviso-96.png',
-  'js/fin-estado.js', 'js/fin-calc.js', 'js/telas-financas.js', 'js/telas-fin-plano.js', 'js/graficos.js', 'js/dados.js', 'js/limpeza.js'
+  'js/voz.js', 'js/voz-acoes.js', 'js/telas-voz.js', 'js/foco.js',
+  'js/fin-estado.js', 'js/fin-calc.js', 'js/fin-lancar.js', 'js/telas-financas.js', 'js/telas-fin-plano.js', 'js/graficos.js', 'js/dados.js', 'js/limpeza.js'
 ];
 
 self.addEventListener('install', e => {

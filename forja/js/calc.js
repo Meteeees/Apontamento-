@@ -422,3 +422,9 @@ export function sequencia(treinos, agora = new Date()) {
   while ((cont[s] || 0) >= 2) { n++; s = seg(s - 3 * DIA); }
   return n;
 }
+
+/** Peso e nutrientes de uma quantidade de um alimento. u: uma das medidas dele, ou g/ml. */
+export function calcItem(a, q, u) {
+  const g = q * ((a.u || []).find(x => x[0] === u)?.[1] || 1), f = g / 100;
+  return { g, k: a.k * f, p: a.p * f, c: a.c * f, f: a.f * f };
+}
