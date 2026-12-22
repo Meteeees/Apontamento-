@@ -1,6 +1,6 @@
 /* Service worker do Forja: deixa o app funcionando offline.
    Só apaga caches que começam com "fj-" (os outros apps do site têm os seus). */
-const VERSAO = 'fj-2026-12-17a';
+const VERSAO = 'fj-2026-12-17b';
 const CACHE_IA = 'fj-ia-1.4.0'; // arquivos da IA (~30 MB): guardados na primeira vez que o corretor é usado
 const ARQUIVOS = [
   './', 'index.html', 'manifest.webmanifest', 'fontes/archivo-latin.woff2',

@@ -39,6 +39,8 @@ Endereço: https://meteeees.github.io/Apontamento-/forja/
 - Conta as repetições, mede os ângulos das articulações e aponta erros por repetição: profundidade,
   joelhos entrando, calcanhar saindo do chão, tronco, amplitude, velocidade da descida e outros.
 - Relatório com nota, replay com o esqueleto desenhado e opção de anotar as repetições no treino.
+- **A IA errou?** No relatório, toque numa repetição e marque o que aconteceu de verdade. Com essas correções
+  a IA ajusta os limites de cada erro só para você (dá para zerar no menu do exercício).
 - Melhor resultado: celular parado, de lado (ou de frente, conforme a dica de cada exercício), corpo inteiro na imagem.
 
 ## Privacidade
