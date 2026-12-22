@@ -1,61 +1,124 @@
-/* Forja: abertura, rotas, tela Hoje, perfil/ajustes e boas-vindas. */
+/* Forja: abertura, as três áreas (Treino, Rotina e Finanças), rotas, tela Hoje do treino, perfil/ajustes e boas-vindas. */
 import * as DB from './db.js';
 import { S, carregar, salvarPerfil, diaDe, salvarDia, idx, tend, PERFIL_PADRAO } from './estado.js';
 import { EX, MUSCULOS, PROGRAMAS, DIAS, EQUIP } from './exercicios.js';
 import * as C from './calc.js';
-import { $, esc, ico, toast, ir, confirmar, anel, barra, mapaCorpo, corRec, fmtKg, fmtData, fmtDur, temFolha, fecharFolhas } from './ui.js';
+import { $, esc, ico, toast, toastAcao, ir, anel, barra, mapaCorpo, corRec, fmtKg, fmtData, fmtDur, temFolha, fecharFolhas } from './ui.js';
 import * as T from './telas-treino.js';
 import * as D from './telas-dieta.js';
 import * as IA from './telas-ia.js';
+import { R, carregarRotina, esquecer } from './rotina-estado.js';
+import { carregarFinancas, esquecerF } from './fin-estado.js';
+import { contasDoMes, faturasAPagar, ymHoje } from './fin-calc.js';
+import { telaRotina } from './telas-rotina.js';
+import { telaHabitos, telaHabito } from './telas-habitos.js';
+import { telaSemana } from './telas-semana.js';
+import { telaFoco, retomarFoco } from './telas-foco.js';
+import { telaEvolucao, telaAjustesRotina } from './telas-evolucao.js';
+import { telaFinancas, telaExtrato, telaConta, abrirLancar } from './telas-financas.js';
+import { telaPlanejar, telaAnalise, telaAjustesFin } from './telas-fin-plano.js';
+import { telaDados, telaPlano } from './dados.js';
+import { armarAvisos } from './agenda.js';
 
 const main = $('#main');
 let limpar = null;
 
-// ---------------- rotas ----------------
-const ROTAS = [
-  [/^#\/hoje$/, () => telaHoje()],
-  [/^#\/treino$/, () => T.telaTreino(main)],
-  [/^#\/treino\/gerar$/, () => T.telaGerar(main)],
-  [/^#\/treino\/ativo$/, () => T.telaAtivo(main)],
-  [/^#\/treino\/h\/([\w-]+)$/, m => T.telaTreinoFeito(main, m[1])],
-  [/^#\/treino\/resumo\/([\w-]+)$/, m => T.telaResumo(main, m[1])],
-  [/^#\/exercicios$/, () => T.telaBiblioteca(main)],
-  [/^#\/ex\/([\w-]+)$/, m => T.telaExercicio(main, m[1])],
-  [/^#\/ia$/, () => IA.telaIA(main)],
-  [/^#\/ia\/sessao$/, () => IA.telaSessao(main)],
-  [/^#\/ia\/r\/([\w-]+)$/, m => IA.telaRelatorioSalvo(main, m[1])],
-  [/^#\/dieta$/, () => D.telaDieta(main)],
-  [/^#\/progresso$/, () => D.telaProgresso(main)],
-  [/^#\/ajustes$/, () => telaAjustes()],
-  [/^#\/boas-vindas$/, () => telaBoasVindas()]
-];
-const ABAS = [['hoje', 'Hoje', '#/hoje'], ['treino', 'Treino', '#/treino'], ['ia', 'IA', '#/ia'], ['dieta', 'Dieta', '#/dieta'], ['progresso', 'Progresso', '#/progresso']];
+// ---------------- áreas ----------------
+/** As três abas de cima. Cada uma tem a sua cor (body[data-area]) e as suas abas de baixo: [id, nome, endereço, ícone]. */
+const AREAS = {
+  treino: { n: 'Treino', ic: 'treino', ini: '#/hoje', abas: [['hoje', 'Hoje', '#/hoje'], ['treino', 'Treino', '#/treino'], ['ia', 'IA', '#/ia'], ['dieta', 'Dieta', '#/dieta'], ['progresso', 'Progresso', '#/progresso']] },
+  rotina: { n: 'Rotina', ic: 'habitos', ini: '#/rotina', abas: [['rotina', 'Hoje', '#/rotina', 'sol'], ['habitos', 'Hábitos', '#/rotina/habitos', 'habitos'], ['semana', 'Semana', '#/rotina/semana', 'semana'], ['foco', 'Foco', '#/rotina/foco', 'foco'], ['evolucao', 'Evolução', '#/rotina/evolucao', 'progresso']] },
+  financas: { n: 'Finanças', ic: 'carteira', ini: '#/financas', abas: [['financas', 'Resumo', '#/financas', 'resumo'], ['extrato', 'Extrato', '#/financas/extrato', 'extrato'], ['lancar', 'Lançar', '', 'mais'], ['planejar', 'Planejar', '#/financas/planejar', 'planejar'], ['analise', 'Análise', '#/financas/analise', 'analise']] }
+};
 
+// ---------------- rotas ----------------
+/** [endereço, tela, área]. Sem área: a tela é das três e fica com a cor da área em que a pessoa estava. */
+const ROTAS = [
+  [/^#\/hoje$/, () => telaHoje(), 'treino'],
+  [/^#\/treino$/, () => T.telaTreino(main), 'treino'],
+  [/^#\/treino\/gerar$/, () => T.telaGerar(main), 'treino'],
+  [/^#\/treino\/ativo$/, () => T.telaAtivo(main), 'treino'],
+  [/^#\/treino\/h\/([\w-]+)$/, m => T.telaTreinoFeito(main, m[1]), 'treino'],
+  [/^#\/treino\/resumo\/([\w-]+)$/, m => T.telaResumo(main, m[1]), 'treino'],
+  [/^#\/exercicios$/, () => T.telaBiblioteca(main), 'treino'],
+  [/^#\/ex\/([\w-]+)$/, m => T.telaExercicio(main, m[1]), 'treino'],
+  [/^#\/ia$/, () => IA.telaIA(main), 'treino'],
+  [/^#\/ia\/sessao$/, () => IA.telaSessao(main), 'treino'],
+  [/^#\/ia\/r\/([\w-]+)$/, m => IA.telaRelatorioSalvo(main, m[1]), 'treino'],
+  [/^#\/dieta$/, () => D.telaDieta(main), 'treino'],
+  [/^#\/progresso$/, () => D.telaProgresso(main), 'treino'],
+  [/^#\/ajustes$/, () => telaAjustes(), 'treino'],
+  [/^#\/boas-vindas$/, () => telaBoasVindas(), 'treino'],
+  [/^#\/rotina$/, () => telaRotina(main), 'rotina'],
+  [/^#\/rotina\/habitos$/, () => telaHabitos(main), 'rotina'],
+  [/^#\/rotina\/h\/([\w-]+)$/, m => telaHabito(main, m[1]), 'rotina'],
+  [/^#\/rotina\/semana$/, () => telaSemana(main), 'rotina'],
+  [/^#\/rotina\/foco$/, () => telaFoco(main), 'rotina'],
+  [/^#\/rotina\/evolucao$/, () => telaEvolucao(main), 'rotina'],
+  [/^#\/rotina\/ajustes$/, () => telaAjustesRotina(main), 'rotina'],
+  [/^#\/financas$/, () => telaFinancas(main), 'financas'],
+  [/^#\/financas\/extrato$/, () => telaExtrato(main), 'financas'],
+  [/^#\/financas\/conta\/([\w-]+)$/, m => telaConta(main, m[1]), 'financas'],
+  [/^#\/financas\/planejar$/, () => telaPlanejar(main), 'financas'],
+  [/^#\/financas\/analise$/, () => telaAnalise(main), 'financas'],
+  [/^#\/financas\/ajustes$/, () => telaAjustesFin(main), 'financas'],
+  [/^#\/dados$/, () => telaDados(main)],
+  [/^#\/plano$/, () => telaPlano(main)]
+];
+/** Aba de baixo que fica acesa em cada endereço. */
+const abaDe = h => h.startsWith('#/treino') || h.startsWith('#/ex') ? 'treino' : h.startsWith('#/ia') ? 'ia' : h.startsWith('#/rotina/h/') ? 'habitos' : h.startsWith('#/financas/conta') ? 'financas' : /^#\/(rotina|financas)\/(?!ajustes)/.test(h) ? h.split('/')[2] : h.split('/')[1];
+
+let diaDaTela = '';
 function rota() {
   let h = (location.hash || '#/hoje').split('?')[0];
-  if (!S.perfil && h !== '#/boas-vindas') { location.replace('#/boas-vindas'); return; }
+  let r = ROTAS.find(([re]) => re.test(h));
+  if (!r) { r = ROTAS[0]; h = '#/hoje'; }
+  // só o Treino precisa do perfil: Rotina e Finanças abrem direto
+  if (r[2] === 'treino' && !S.perfil && h !== '#/boas-vindas') { location.replace('#/boas-vindas'); return; }
   if (temFolha()) fecharFolhas();
   try { limpar?.(); } catch (e) { console.warn(e); }
   limpar = null;
-  const r = ROTAS.find(([re]) => re.test(h)) || ROTAS[0];
-  if (!ROTAS.some(([re]) => re.test(h))) h = '#/hoje';
-  const aba = h.startsWith('#/treino') || h.startsWith('#/ex') ? 'treino' : h.startsWith('#/ia') ? 'ia' : h.split('/')[1];
-  document.body.dataset.aba = aba;
+  main.onclick = main.onchange = main.oninput = main.onkeydown = main.onpointerdown = main.onpointermove = main.onpointerup = main.onpointercancel = main.oncontextmenu = main.onsubmit = null;
+  esquecer(); esquecerF();
+  diaDaTela = C.iso();
+  const antes = document.body.dataset.area, area = r[2] || antes || 'treino';
+  if (area !== antes) { document.body.dataset.area = area; DB.kvSalvar('app_area', area).catch(() => {}); }
+  document.body.dataset.menu = abaDe(h); // nome diferente do data-aba das telas: senão um toque no vazio troca a aba delas
   document.body.classList.toggle('sem-nav', h === '#/boas-vindas' || h === '#/ia/sessao');
-  $('#nav').innerHTML = ABAS.map(([id, n, href]) => `<a href="${href}" data-aba="${id}" class="${aba === id ? 'on' : ''}" ${aba === id ? 'aria-current="page"' : ''}>${ico(id)}<span>${n}</span>${id === 'treino' && S.ativo ? '<b class="ponto"></b>' : ''}</a>`).join('');
-  main.scrollTo?.(0, 0);
+  document.body.classList.toggle('sem-areas', h === '#/ia/sessao');
+  document.body.classList.toggle('areas-soltas', h === '#/treino/ativo');
   window.scrollTo(0, 0);
   try { limpar = r[1](h.match(r[0])) || null; }
-  catch (e) { console.error(e); main.innerHTML = `<div class="pag"><div class="card"><h3>Algo deu errado nesta tela.</h3><p class="mut">${esc(e.message)}</p><a class="btn s" href="#/hoje">Voltar ao início</a></div></div>`; }
+  catch (e) { console.error(e); main.innerHTML = `<div class="pag"><div class="card"><h3>Algo deu errado nesta tela.</h3><p class="mut">${esc(e.message)}</p><a class="btn s" href="${AREAS[area].ini}">Voltar ao início</a></div></div>`; }
+  menus();
+}
+/** Desenha as abas de cima e de baixo (com um ponto no que está em andamento ou vencendo). */
+export function menus() {
+  const area = document.body.dataset.area || 'treino', aba = document.body.dataset.menu;
+  const pontos = { treino: !!S.ativo, rotina: !!R.foco, financas: contasDoMes(ymHoje()).some(c => c.t === 'd' && (c.st === 'atrasada' || c.st === 'hoje') && !c.semDia) || faturasAPagar(C.iso()).length > 0 };
+  $('#areas').innerHTML = `<div>${Object.entries(AREAS).map(([id, a]) => `<a href="${a.ini}" class="${id === area ? 'on' : ''}" ${id === area ? 'aria-current="page"' : ''}>${ico(a.ic)}<span>${a.n}</span>${pontos[id] && id !== area ? '<b class="ponto"></b>' : ''}</a>`).join('')}</div>`;
+  $('#nav').innerHTML = AREAS[area].abas.map(([id, n, href, ic]) => id === 'lancar' ? `<button type="button" class="nav-mais" data-lancar><i>${ico(ic)}</i><span>${n}</span></button>`
+    : `<a href="${href}" data-aba="${id}" class="${aba === id ? 'on' : ''}" ${aba === id ? 'aria-current="page"' : ''}>${ico(ic || id)}<span>${n}</span>${(id === 'treino' && S.ativo) || (id === 'foco' && R.foco) ? '<b class="ponto"></b>' : ''}</a>`).join('');
 }
 addEventListener('hashchange', rota);
-$('#nav').addEventListener('click', e => {
-  const a = e.target.closest('a[data-aba]');
+addEventListener('fj-menus', menus);
+for (const barraNav of [$('#areas'), $('#nav')]) barraNav.addEventListener('click', e => {
+  if (e.target.closest('[data-lancar]')) { abrirLancar({ depois: rota }); return; }
+  const a = e.target.closest('a[href]');
   if (!a) return;
   e.preventDefault();
-  ir(a.getAttribute('href'), true);
+  if (a.getAttribute('href') === location.hash) rota(); else ir(a.getAttribute('href'), true);
 });
 export const rerender = () => rota();
+// com o teclado aberto a tela encolhe: as folhas sobem junto e as barras de baixo saem do caminho
+let altura = innerHeight, largura = innerWidth;
+addEventListener('resize', () => {
+  if (innerWidth !== largura) { largura = innerWidth; altura = innerHeight; }
+  altura = Math.max(altura, innerHeight);
+  document.body.classList.toggle('teclado', innerHeight < altura - 140 && /^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName));
+});
+// o dia virou com o app aberto em segundo plano: redesenha
+document.addEventListener('visibilitychange', () => { if (!document.hidden && diaDaTela && diaDaTela !== C.iso() && !S.ativo && !temFolha()) rota(); });
 
 // ---------------- Hoje ----------------
 const DICAS = [
@@ -268,9 +331,7 @@ function telaAjustes() {
       <label class="tog"><input type="checkbox" id="fVoz" ${p.voz ? 'checked' : ''}><span>Correções por voz</span></label>
       <label class="tog"><input type="checkbox" id="fResp" ${p.respiracao ? 'checked' : ''}><span>Guia de respiração por voz (inspira/solta)</span></label></div>
     <button class="btn p" id="bSalvar">${ico('check')} Salvar</button>
-    <div class="card"><h3>Seus dados</h3><p class="mut peq">Tudo fica guardado só neste aparelho. Faça um backup de vez em quando.</p>
-      <div class="lin2"><button class="btn s" id="bExp">${ico('baixar')} Exportar backup</button><label class="btn s">${ico('subir')} Importar backup<input type="file" id="fImp" accept="application/json,.json" hidden></label></div>
-      <button class="btn perigo-s" id="bApagar">${ico('lixo')} Apagar todos os dados</button></div>
+    <a class="card linha-link" href="#/dados">${ico('cofre')}<div><b>Dados e backup</b><small>Guardar uma cópia, restaurar ou apagar</small></div>${ico('seta')}</a>
     <div class="card sobre"><h3>Sobre</h3><p class="mut peq">Forja ${esc(window.FORJA_VERSAO || '')}. Detecção de pose: MediaPipe (Google, licença Apache 2.0), roda no aparelho e o vídeo não sai dele. Fonte Archivo (SIL OFL). Valores de alimentos aproximados (TACO/USDA). As orientações não substituem um profissional de educação física ou nutrição.</p></div>
   </div>`;
   ligarChips(main);
@@ -297,36 +358,7 @@ function telaAjustes() {
     toast('Ajustes salvos.');
     ir('#/hoje');
   };
-  $('#bExp').onclick = async () => {
-    const dados = await DB.exportar();
-    const blob = new Blob([JSON.stringify(dados)], { type: 'application/json' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `forja-backup-${C.iso()}.json`;
-    document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-    toast('Backup salvo em Downloads.');
-  };
-  $('#fImp').onchange = async e => {
-    const f = e.target.files[0];
-    e.target.value = '';
-    if (!f) return;
-    try {
-      const dados = JSON.parse(await f.text());
-      if (!await confirmar('Substituir tudo pelos dados do backup?', { ok: 'Importar', perigo: true, detalhe: 'Os dados atuais deste aparelho serão trocados pelos do arquivo.' })) return;
-      await DB.importar(dados);
-      await carregar();
-      toast('Backup importado.');
-      ir('#/hoje', true);
-    } catch (err) { toast(err.message || 'Não consegui ler esse arquivo.', 4000); }
-  };
   $('#bInstalar').onclick = () => instalar();
-  $('#bApagar').onclick = async () => {
-    if (!await confirmar('Apagar todos os seus dados do Forja?', { ok: 'Apagar tudo', perigo: true, detalhe: 'Treinos, dieta, peso e análises. Isso não pode ser desfeito.' })) return;
-    await DB.apagarTudo();
-    await carregar();
-    location.replace('#/boas-vindas');
-  };
 }
 
 function pedirArmazenamento() { navigator.storage?.persist?.().catch(() => {}); }
@@ -334,7 +366,10 @@ function pedirArmazenamento() { navigator.storage?.persist?.().catch(() => {}); 
 // ---------------- início ----------------
 (async () => {
   try {
-    await carregar();
+    await Promise.all([carregar(), carregarRotina(), carregarFinancas()]);
+    // abre na última área usada (o ícone do app sempre aponta para o treino)
+    const ult = await DB.kvLer('app_area');
+    if (AREAS[ult] && ult !== 'treino' && /^(#\/hoje)?$/.test(location.hash)) history.replaceState(null, '', AREAS[ult].ini);
   } catch (e) {
     main.innerHTML = `<div class="pag"><div class="card"><h3>Não consegui abrir os dados.</h3><p class="mut">${esc(e.message || e)}</p></div></div>`;
     return;
@@ -342,7 +377,15 @@ function pedirArmazenamento() { navigator.storage?.persist?.().catch(() => {}); 
   if (S.perfil) pedirArmazenamento();
   T.iniciarDescanso();
   rota();
-  if ('serviceWorker' in navigator && window.isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => {});
+  retomarFoco();
+  armarAvisos();
+  window.FORJA_ABRIU = true;
+  if ('serviceWorker' in navigator && window.isSecureContext) {
+    const tinha = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (tinha) toastAcao('Chegou uma versão nova do Forja.', 'Atualizar', () => location.reload(), 9000); });
+    navigator.serviceWorker.addEventListener('message', e => { if (typeof e.data?.ir === 'string' && e.data.ir.startsWith('#/')) ir(e.data.ir); }); // toque em uma notificação
+  }
 })();
 
 let bip = null;

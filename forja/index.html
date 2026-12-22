@@ -2,10 +2,10 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta http-equiv="Content-Security-Policy" content="connect-src 'self' blob: data:">
-<title>Forja — treino, dieta e corretor de IA</title>
-<meta name="description" content="Treino com carga e progressão, gerador de treino sem repetir exercícios, dieta, água, peso e corretor de execução com IA.">
+<title>Forja: treino, rotina e finanças</title>
+<meta name="description" content="Treino, dieta e corretor de IA; hábitos, blocos de horário e foco nos estudos; e controle de finanças. Tudo no aparelho, sem conta.">
 <meta name="theme-color" content="#0e0f12">
 <meta name="color-scheme" content="dark">
 <meta name="mobile-web-app-capable" content="yes">
@@ -20,9 +20,9 @@
 @font-face { font-family: 'Archivo'; src: url('fontes/archivo-latin.woff2') format('woff2'); font-weight: 100 900; font-stretch: 62% 125%; font-display: swap; }
 :root {
   --bg: #0e0f12; --card: #17191e; --card2: #1f2229; --card3: #2a2e37; --line: #2a2d35;
-  --ink: #f2f3f5; --mut: #9aa0ab; --acc: #ff6b2c; --acc-2: #ff9a62; --acc-ink: #1b0b02;
+  --ink: #f2f3f5; --mut: #9aa0ab; --acc: #ff6b2c; --acc-2: #ff9a62; --acc-ink: #1b0b02; --acc-rgb: 255,107,44;
   --ok: #3ccf7e; --warn: #f5b83d; --bad: #ff5a5a; --agua: #3fa9f5; --prot: #ff6b8b; --carb: #f5b83d; --gord: #b48cff;
-  --corpo: #2b2f38; --corpo2: #5b6270; --raio: 18px;
+  --corpo: #2b2f38; --corpo2: #5b6270; --raio: 18px; --sat: env(safe-area-inset-top, 0px);
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
@@ -52,7 +52,7 @@ svg.i.ouro { color: var(--warn); fill: var(--warn); }
 
 #main { max-width: 560px; margin: 0 auto; }
 .pag { padding: 6px 14px 28px; display: flex; flex-direction: column; gap: 12px; }
-.topo { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: calc(10px + env(safe-area-inset-top)) 0 4px; min-height: 56px; }
+.topo { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: calc(10px + var(--sat)) 0 4px; min-height: 56px; }
 .topo h1 { flex: 1; min-width: 0; }
 .topo > span:empty { width: 42px; }
 .ib { width: 42px; height: 42px; border-radius: 50%; border: 0; background: var(--card2); color: var(--ink); display: inline-grid; place-items: center; flex-shrink: 0; text-decoration: none; }
@@ -64,7 +64,7 @@ svg.i.ouro { color: var(--warn); fill: var(--warn); }
 .ib.vidro { background: rgba(0,0,0,.45); color: #fff; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
 
 .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--raio); padding: 14px; display: block; text-decoration: none; color: inherit; min-width: 0; }
-.card.destaque { background: linear-gradient(150deg, rgba(255,107,44,.20), rgba(255,107,44,.04) 60%), var(--card); border-color: rgba(255,107,44,.35); }
+.card.destaque { background: linear-gradient(150deg, rgba(var(--acc-rgb),.20), rgba(var(--acc-rgb),.04) 60%), var(--card); border-color: rgba(var(--acc-rgb),.35); }
 .card.destaque h2 { margin: 4px 0 2px; }
 .card.destaque .btn { margin-top: 10px; }
 .card.mini { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 12px 10px; }
@@ -95,7 +95,7 @@ button.lnk { background: none; border: 0; padding: 0; }
 .chips.rolar { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -14px; padding: 0 14px; }
 .chips.rolar::-webkit-scrollbar { display: none; }
 .chip { padding: 8px 13px; border-radius: 999px; background: var(--card2); border: 1px solid var(--line); color: var(--ink); font-size: 13px; font-weight: 600; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; }
-.chip.on { background: rgba(255,107,44,.16); border-color: var(--acc); color: var(--acc-2); }
+.chip.on { background: rgba(var(--acc-rgb),.16); border-color: var(--acc); color: var(--acc-2); }
 .chip[style*="--c"]::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
 .chips.grande .chip { padding: 12px 16px; font-size: 15px; }
 .chip.vidro { background: rgba(0,0,0,.5); border: 0; color: #fff; }
@@ -125,7 +125,7 @@ input::placeholder { color: #6c717c; }
 .item-t b { font-weight: 650; font-size: 15px; overflow: hidden; text-overflow: ellipsis; }
 .item-t small { color: var(--mut); font-size: 13px; }
 .item .num small { color: var(--mut); }
-.item.sel { background: rgba(255,107,44,.08); }
+.item.sel { background: rgba(var(--acc-rgb),.08); }
 .card > .item:first-child, .card > div > .item:first-child { padding-top: 4px; }
 .mes { font-size: 12px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--mut); padding: 14px 2px 2px; }
 .data-q { width: 42px; text-align: center; flex-shrink: 0; }
@@ -133,7 +133,7 @@ input::placeholder { color: #6c717c; }
 .data-q small { font-size: 11px; color: var(--mut); text-transform: uppercase; }
 .caixa { width: 26px; height: 26px; border: 2px solid var(--card3); border-radius: 8px; display: grid; place-items: center; flex-shrink: 0; }
 .item.sel .caixa { background: var(--acc); border-color: var(--acc); color: var(--acc-ink); }
-.tag-ia, .tag-meu { font-size: 11px; font-weight: 800; padding: 3px 7px; border-radius: 6px; background: rgba(255,107,44,.15); color: var(--acc-2); flex-shrink: 0; }
+.tag-ia, .tag-meu { font-size: 11px; font-weight: 800; padding: 3px 7px; border-radius: 6px; background: rgba(var(--acc-rgb),.15); color: var(--acc-2); flex-shrink: 0; }
 .tag-meu { background: rgba(63,169,245,.15); color: var(--agua); font-size: 10px; padding: 2px 5px; vertical-align: 1px; }
 .pe-fixo { position: sticky; bottom: calc(-18px - env(safe-area-inset-bottom)); margin: 8px -16px 0; padding: 12px 16px calc(18px + env(safe-area-inset-bottom)); background: linear-gradient(transparent, var(--card) 28%); }
 .vazio-card { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 26px 16px; }
@@ -206,10 +206,10 @@ body.sem-nav #toast { bottom: calc(96px + env(safe-area-inset-bottom)); }
 .semana .hj i { box-shadow: inset 0 0 0 2px var(--acc); }
 
 /* início / boas-vindas / ajustes */
-.hero { text-align: center; padding: calc(28px + env(safe-area-inset-top)) 6px 4px; }
+.hero { text-align: center; padding: calc(28px + var(--sat)) 6px 4px; }
 .hero h1 { font-size: 46px; font-stretch: 70%; letter-spacing: .03em; margin-top: 10px; }
 .hero p { color: var(--mut); font-size: 15px; }
-.logo { width: 74px; height: 74px; border-radius: 24px; margin: 0 auto; display: grid; place-items: center; background: linear-gradient(145deg, #ff8a4c, #e5480f); color: var(--acc-ink); box-shadow: 0 10px 30px rgba(255,107,44,.3); }
+.logo { width: 74px; height: 74px; border-radius: 24px; margin: 0 auto; display: grid; place-items: center; background: linear-gradient(145deg, #ff8a4c, #e5480f); color: var(--acc-ink); box-shadow: 0 10px 30px rgba(var(--acc-rgb),.3); }
 .logo svg.i { width: 40px; height: 40px; stroke-width: 2; }
 .sobre p { line-height: 1.5; }
 .so-instalar { display: none !important; }
@@ -265,7 +265,7 @@ body.pode-instalar .so-instalar { display: flex !important; }
 .dia-g { display: grid; grid-template-columns: 30px 1fr; gap: 1px 8px; align-items: center; text-align: left; padding: 10px; border-radius: 14px; background: var(--card2); border: 1px solid var(--line); }
 .dia-g b { grid-row: span 2; width: 30px; height: 30px; border-radius: 50%; background: var(--card3); display: grid; place-items: center; font-weight: 800; }
 .dia-g span { font-weight: 700; font-size: 14px; } .dia-g small { font-size: 12px; }
-.dia-g.on { border-color: var(--acc); background: rgba(255,107,44,.1); } .dia-g.on b { background: var(--acc); color: var(--acc-ink); }
+.dia-g.on { border-color: var(--acc); background: rgba(var(--acc-rgb),.1); } .dia-g.on b { background: var(--acc); color: var(--acc-ink); }
 .aquec { display: grid; gap: 6px; margin: 8px 0; }
 .aquec div { display: flex; justify-content: space-between; padding: 11px 12px; background: var(--card2); border-radius: 10px; }
 .anilhas { display: flex; align-items: center; justify-content: center; gap: 3px; min-height: 130px; margin: 10px 0; }
@@ -282,7 +282,7 @@ body.pode-instalar .so-instalar { display: flex !important; }
 .co > svg.i { color: var(--ok); margin-top: 1px; }
 .resp { background: rgba(63,169,245,.08); border-left: 3px solid var(--agua); padding: 10px 12px; border-radius: 8px; font-size: 14px; margin: 4px 0; }
 .h-ex { font-size: 21px; }
-.parabens { text-align: center; padding: calc(24px + env(safe-area-inset-top)) 0 4px; }
+.parabens { text-align: center; padding: calc(24px + var(--sat)) 0 4px; }
 .parabens h1 { margin-top: 12px; }
 .numeros .card.mini { gap: 2px; }
 .numeros small { font-size: 12px; color: var(--mut); } .numeros b { font-size: 19px; font-weight: 800; }
@@ -329,7 +329,7 @@ body.pode-instalar .so-instalar { display: flex !important; }
 .ia-hero { display: flex; gap: 12px; align-items: flex-start; }
 .ia-hero > svg.i { width: 34px; height: 34px; color: var(--acc); }
 .ia-hero b { font-size: 16px; } .ia-hero p { margin: 4px 0 0; font-size: 14px; color: #c9ccd3; }
-.ia-ic { width: 40px; height: 40px; border-radius: 12px; background: rgba(255,107,44,.12); color: var(--acc); display: grid; place-items: center; flex-shrink: 0; }
+.ia-ic { width: 40px; height: 40px; border-radius: 12px; background: rgba(var(--acc-rgb),.12); color: var(--acc); display: grid; place-items: center; flex-shrink: 0; }
 .cam-dica { display: flex; gap: 10px; background: var(--card2); border-radius: 12px; padding: 12px; }
 .cam-dica > svg.i { color: var(--acc); width: 24px; height: 24px; }
 .cam-dica p { margin: 4px 0 0; font-size: 14px; color: #c9ccd3; }
@@ -385,8 +385,10 @@ video.espelho { transform: scaleX(-1); }
 @media (min-width: 600px) { .pag { padding-left: 4px; padding-right: 4px; } .chips.rolar { margin: 0; padding: 0; } .pag.ativo .topo { margin: 0; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
 </style>
+<link rel="stylesheet" href="css/areas.css">
 </head>
 <body>
+<nav id="areas" aria-label="Áreas"></nav>
 <main id="main"></main>
 <nav id="nav" aria-label="Seções"></nav>
 <div id="descanso" role="timer"><i></i>
@@ -396,7 +398,11 @@ video.espelho { transform: scaleX(-1); }
   <button class="btn p mini-b" data-d="pular">Pular</button>
 </div>
 <noscript><p style="padding:20px">O Forja precisa de JavaScript ligado.</p></noscript>
-<script>window.FORJA_VERSAO = '2026.12.17.2';</script>
+<script>
+window.FORJA_VERSAO = '2026.12.22';
+/* Atualização pela metade (arquivos de duas versões misturados): espera baixar o resto e abre de novo, uma vez só. */
+addEventListener('error', () => { if (!window.FORJA_ABRIU && performance.getEntriesByType('navigation')[0]?.type !== 'reload') setTimeout(() => location.reload(), 2500); });
+</script>
 <script type="module" src="js/app.js"></script>
 </body>
 </html>

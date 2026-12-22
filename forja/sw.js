@@ -1,12 +1,15 @@
 /* Service worker do Forja: deixa o app funcionando offline.
-   Só apaga caches que começam com "fj-" (os outros apps do site têm os seus). */
-const VERSAO = 'fj-2026-12-17b';
+   Só apaga caches que começam com "fj-" (os outros apps do site têm os seus).
+   Troque VERSAO a cada publicação: é isso que faz o app instalado baixar os arquivos novos. */
+const VERSAO = 'fj-2026-12-22';
 const CACHE_IA = 'fj-ia-1.4.0'; // arquivos da IA (~30 MB): guardados na primeira vez que o corretor é usado
 const ARQUIVOS = [
-  './', 'index.html', 'manifest.webmanifest', 'fontes/archivo-latin.woff2',
+  './', 'index.html', 'css/areas.css', 'manifest.webmanifest', 'fontes/archivo-latin.woff2',
   'icones/icone.svg', 'icones/icone-192.png', 'icones/icone-512.png', 'icones/icone-mascara-512.png', 'icones/apple-touch-icon.png',
   'js/app.js', 'js/ui.js', 'js/db.js', 'js/estado.js', 'js/calc.js', 'js/exercicios.js', 'js/alimentos.js',
-  'js/telas-treino.js', 'js/telas-dieta.js', 'js/telas-ia.js', 'js/ia.js'
+  'js/telas-treino.js', 'js/telas-dieta.js', 'js/telas-ia.js', 'js/ia.js',
+  'js/rotina-estado.js', 'js/rotina-calc.js', 'js/telas-rotina.js', 'js/telas-habitos.js', 'js/telas-semana.js', 'js/telas-foco.js', 'js/telas-evolucao.js', 'js/agenda.js',
+  'js/fin-estado.js', 'js/fin-calc.js', 'js/telas-financas.js', 'js/telas-fin-plano.js', 'js/graficos.js', 'js/dados.js', 'js/limpeza.js'
 ];
 
 self.addEventListener('install', e => {
@@ -37,20 +40,22 @@ self.addEventListener('fetch', e => {
   }
   const chave = r.mode === 'navigate' ? './' : r;
   e.respondWith(caches.open(VERSAO).then(async c => {
+    // cada versão sai inteira do seu cache: assim o app nunca abre com arquivos de duas versões misturados
     const salvo = await c.match(chave, { ignoreSearch: true });
-    const rede = fetch(r).then(resp => {
-      if (resp.ok && resp.type === 'basic') c.put(chave, resp.clone());
-      return resp;
-    });
-    if (salvo) { e.waitUntil(rede.catch(() => {})); return salvo; }
-    return rede;
+    if (salvo) return salvo;
+    const resp = await fetch(r);
+    if (resp.ok && resp.type === 'basic') e.waitUntil(c.put(chave, resp.clone()));
+    return resp;
   }));
 });
 
 self.addEventListener('notificationclick', e => {
   e.notification.close();
-  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(cs => {
+  const url = e.notification.data?.url; // avisos da Rotina dizem qual tela abrir; o do descanso só volta ao app
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async cs => {
     const c = cs.find(x => x.url.startsWith(self.registration.scope));
-    return c ? c.focus() : self.clients.openWindow('./#/treino/ativo');
+    if (!c) return self.clients.openWindow(url || './#/treino/ativo');
+    if (url) c.postMessage({ ir: url.slice(url.indexOf('#')) });
+    return c.focus();
   }));
 });
