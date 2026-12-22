@@ -32,7 +32,7 @@ export function telaIA(main) {
 export const itemAnalise = a => `<a class="item" href="#/ia/r/${a.id}"><span class="nota-ia" style="--c:${corNota(a.nota)}">${a.nota}</span><div class="item-t"><b>${esc(a.nome)}</b><small>${fmtData(a.data, true)} · ${a.iso ? `${a.reps} s` : `${a.reps} rep.`} · ${a.modo === 'video' ? 'vídeo' : 'ao vivo'}</small></div>${ico('seta')}</a>`;
 
 function abrir(aid, exId) {
-  const A = IA.ANALISES[aid], vars = EXERCICIOS.filter(e => e.ia === aid);
+  const A = IA.ANALISES[aid], vars = EXERCICIOS.filter(e => e.ia === aid), ap = IA.aprendido(S.analises, aid);
   exId = exId && EX[exId] ? exId : vars[0]?.id;
   const f = folha(`<h3 class="ft">${esc(A.nome)}</h3>
     ${vars.length > 1 ? `<label class="campo"><span>Exercício</span><select id="iaEx">${vars.map(e => `<option value="${e.id}" ${e.id === exId ? 'selected' : ''}>${esc(e.n)}</option>`).join('')}</select></label>` : ''}
@@ -44,11 +44,13 @@ function abrir(aid, exId) {
       <button class="modo" data-m="video">${ico('video')}<b>Enviar vídeo</b><small>Da galeria</small></button>
     </div>
     <label class="tog"><input type="checkbox" id="iaFront"><span>Câmera frontal no ao vivo (para você se ver)</span></label>
+    ${ap.n ? `<div class="ia-ap">${ico('ia', 'pq')}<span>Ajustada para você com ${ap.n} ${ap.n === 1 ? 'repetição corrigida' : 'repetições corrigidas'}.</span><button class="lnk" data-m="zerar">Zerar</button></div>` : ''}
     <input type="file" accept="video/*" capture="environment" id="iaGrav" hidden><input type="file" accept="video/*" id="iaArq" hidden>`);
   const el = f.el, exSel = () => el.querySelector('#iaEx')?.value || exId;
   el.addEventListener('click', e => {
     const b = e.target.closest('[data-m]');
     if (!b) return;
+    if (b.dataset.m === 'zerar') return zerarAjustes(aid, b);
     if (b.dataset.m === 'vivo') {
       IA.desbloquearVoz();
       pendente = { aid, exId: exSel(), modo: 'vivo', frontal: el.querySelector('#iaFront').checked };
@@ -72,7 +74,7 @@ export function telaSessao(main) {
   ultimaConfig = { ...p };
   const A = IA.ANALISES[p.aid], ex = EX[p.exId], vivo = p.modo === 'vivo';
   let acabou = false, stream = null, frontal = !!p.frontal, trava = null, urlVideo = null, cancelar = false;
-  const ses = new IA.Sessao(p.aid, { voz: vivo && S.perfil.voz, respiracao: vivo && S.perfil.respiracao });
+  const ses = new IA.Sessao(p.aid, { voz: vivo && S.perfil.voz, respiracao: vivo && S.perfil.respiracao, tol: IA.aprendido(S.analises, p.aid).tol });
   main.innerHTML = `<div class="sessao">
     <div class="palco"><video playsinline muted></video><canvas></canvas></div>
     <div class="s-topo"><button class="ib vidro" data-a="sair" aria-label="Sair">${ico('x')}</button>
@@ -224,13 +226,15 @@ export function telaSessao(main) {
     main.innerHTML = `<div class="pag rel-pag">
       <header class="topo"><button class="ib" data-a="sair" aria-label="Voltar">${ico('voltar')}</button><h1>${esc(ex?.n || A.nome)}</h1><span></span></header>
       ${temReplay ? '<div class="replay"></div>' : ''}
-      ${r.reps > 0 ? htmlRelatorio(r) : `<div class="card vazio-card">${ico('alerta')}<p>Não consegui contar nenhuma repetição.</p><p class="mut peq">${esc(A.dica)} Confira se o corpo todo aparece e se o movimento foi completo.</p></div>`}
+      ${r.reps > 0 ? `<div id="relC">${htmlRelatorio(salvo || r)}</div>` : `<div class="card vazio-card">${ico('alerta')}<p>Não consegui contar nenhuma repetição.</p><p class="mut peq">${esc(A.dica)} Confira se o corpo todo aparece e se o movimento foi completo.</p></div>`}
       ${noTreino ? `<button class="btn s" data-a="anotar">${ico('lapis')} Anotar ${r.reps} repetições no treino</button>` : ''}
       <div class="lin2"><button class="btn s" data-a="nova">${ico('girar')} Nova série</button><button class="btn p" data-a="concluir">${ico('check')} Concluir</button></div>
       ${salvo ? '<p class="mut peq centro">Guardei só os números desta análise (em Progresso › IA). O vídeo não foi salvo.</p>' : ''}
     </div>`;
     if (temReplay) montarReplay(main.querySelector('.replay'));
     main.onclick = async e => {
+      const rb = e.target.closest('[data-rep]');
+      if (rb && salvo) return corrigirRep(salvo, +rb.dataset.rep, () => { main.querySelector('#relC').innerHTML = htmlRelatorio(salvo); });
       const b = e.target.closest('[data-a]');
       if (!b) return;
       const a = b.dataset.a;
@@ -302,6 +306,47 @@ export function telaSessao(main) {
 }
 const fin = Number.isFinite;
 
+// ======================= correções ("A IA errou?") =======================
+/** Folha para marcar o que realmente aconteceu numa repetição. Guarda a correção e refaz nota e erros da análise. */
+function corrigirRep(a, i, depois) {
+  const A = IA.ANALISES[a.analiseId], x = a.porRep?.[i];
+  if (!A || !x) return;
+  const regras = A.regras.filter(r => !x.c || r.id in x.c); // só as que valiam para a posição da câmera naquela repetição
+  const msg = id => A.regras.find(r => r.id === id)?.msg || id;
+  const viu = x.iaProbs || x.probs;
+  const f = folha(`<h3 class="ft">Repetição ${i + 1}: o que aconteceu?</h3>
+    <p class="mut peq">A IA ${viu.length ? `marcou: <b>${viu.map(id => esc(msg(id))).join(', ')}</b>` : 'não viu erro nesta repetição'}. Marque só o que aconteceu de verdade.</p>
+    <div class="lista-fb">${regras.map(r => `<label class="tog"><input type="checkbox" value="${r.id}" ${(x.fb ? x.fb[r.id] : x.probs.includes(r.id)) ? 'checked' : ''}><span>${esc(r.msg)}</span></label>`).join('')}</div>
+    <button class="btn p" id="fbOk">${ico('check')} Salvar correção</button>
+    <p class="mut peq centro">Com as suas correções a IA ajusta os limites dela só para você, aqui no celular.</p>`);
+  f.el.querySelector('#fbOk').onclick = async () => {
+    const fb = {};
+    f.el.querySelectorAll('.lista-fb input').forEach(c => { fb[c.value] = c.checked ? 1 : 0; });
+    x.iaProbs ??= [...x.probs];
+    x.fb = fb;
+    x.probs = regras.filter(r => fb[r.id]).sort((p, q) => q.peso - p.peso).map(r => r.id);
+    x.nota = Math.max(30, 100 - x.probs.reduce((s, id) => s + (A.regras.find(r => r.id === id)?.peso || 0) * 12, 0));
+    const cont = {};
+    for (const r of a.porRep) for (const id of r.probs) cont[id] = (cont[id] || 0) + 1;
+    a.problemas = A.regras.filter(r => cont[r.id]).map(r => ({ id: r.id, msg: r.msg, dica: r.dica, n: cont[r.id], peso: r.peso })).sort((p, q) => q.n * q.peso - p.n * p.peso);
+    a.nota = Math.round(a.porRep.reduce((s, r) => s + r.nota, 0) / a.porRep.length);
+    await salvarAnalise(a);
+    f.fechar();
+    depois?.();
+    toast('Correção salva. A IA usa isso nas próximas análises.');
+  };
+}
+
+async function zerarAjustes(aid, b) {
+  if (!await confirmar('Zerar o que a IA aprendeu com as suas correções neste exercício?', { ok: 'Zerar', perigo: true, detalhe: 'As análises continuam salvas; só deixam de ajustar os limites.' })) return;
+  for (const a of S.analises.filter(x => x.analiseId === aid && x.porRep?.some(r => r.fb))) {
+    for (const r of a.porRep) delete r.fb;
+    await salvarAnalise(a);
+  }
+  b.closest('.ia-ap')?.remove();
+  toast('Pronto: a IA voltou aos limites padrão neste exercício.');
+}
+
 // ======================= relatório =======================
 export function htmlRelatorio(r) {
   const fases = r.fases || ['ida', 'volta'];
@@ -319,8 +364,9 @@ export function htmlRelatorio(r) {
         : `<p class="ok-txt">${ico('ok')} Nenhum erro detectado. Boa execução!</p>`}
       ${r.vista === 'diag' ? '<p class="mut peq">A câmera estava na diagonal: algumas verificações só funcionam bem de lado ou de frente.</p>' : ''}</div>
     ${!r.iso && r.porRep.length ? `<div class="card"><h3>Repetição por repetição</h3>
-      <div class="reps-g">${r.porRep.map((x, i) => `<div><i style="height:${x.nota}%;background:${corNota(x.nota)}"></i><small>${i + 1}</small></div>`).join('')}</div>
-      <p class="mut peq">Altura da barra = nota da repetição. Ritmo médio: ${fmtN(media('tIda'), 1)} s ${esc(fases[0])} e ${fmtN(media('tVolta'), 1)} s ${esc(fases[1])}.</p></div>` : ''}
+      <div class="reps-g">${r.porRep.map((x, i) => `<${r.id ? `button data-rep="${i}" aria-label="Corrigir a repetição ${i + 1}"` : 'div'} class="${x.iaProbs ? 'fb' : ''}"><i style="height:${x.nota}%;background:${corNota(x.nota)}"></i><small>${i + 1}</small></${r.id ? 'button' : 'div'}>`).join('')}</div>
+      <p class="mut peq">Altura da barra = nota da repetição. Ritmo médio: ${fmtN(media('tIda'), 1)} s ${esc(fases[0])} e ${fmtN(media('tVolta'), 1)} s ${esc(fases[1])}.</p>
+      ${r.id ? `<p class="ia-fb-dica">${ico('lapis', 'pq')} <span><b>A IA errou?</b> Toque na repetição e marque o que aconteceu de verdade. Ela ajusta os limites dela para você.${r.porRep.some(x => x.iaProbs) ? ' Números em laranja: repetições que você já corrigiu.' : ''}</span></p>` : ''}</div>` : ''}
     ${r.serie?.length > 5 ? `<div class="card"><h3>${r.iso ? 'Alinhamento do quadril' : `Ângulo do ${esc(r.rot.toLowerCase())}`} na série</h3>
       ${grafLinha({ pontos: r.serie.map(([t, v]) => ({ x: t, y: v })), fmtX: v => fmtN(v, 0) + ' s', fmtY: v => fmtN(v, 0) + (r.iso ? '' : '°') })}
       <p class="mut peq">${r.iso ? 'Perto de zero = corpo reto. Acima = quadril caindo; abaixo = quadril alto.' : 'Cada onda é uma repetição: quanto mais iguais, mais consistente a série.'}</p></div>` : ''}
@@ -333,10 +379,12 @@ export function telaRelatorioSalvo(main, id) {
   main.innerHTML = `<div class="pag">
     <header class="topo"><a class="ib" href="#/progresso" aria-label="Voltar">${ico('voltar')}</a><h1>${esc(a.nome)}</h1><button class="ib" data-a="apagar" aria-label="Apagar">${ico('lixo')}</button></header>
     <p class="mut peq">${fmtData(a.data, true)} · ${a.modo === 'video' ? 'vídeo enviado' : 'câmera ao vivo'}</p>
-    ${htmlRelatorio(a)}
+    <div id="relC">${htmlRelatorio(a)}</div>
     ${EX[a.exId] ? `<a class="btn p" href="#/ia?ex=${a.exId}">${ico('ia')} Analisar de novo</a>` : ''}
   </div>`;
   main.onclick = async e => {
+    const rb = e.target.closest('[data-rep]');
+    if (rb) return corrigirRep(a, +rb.dataset.rep, () => { main.querySelector('#relC').innerHTML = htmlRelatorio(a); });
     if (!e.target.closest('[data-a="apagar"]')) return;
     if (!await confirmar('Apagar esta análise?', { ok: 'Apagar', perigo: true })) return;
     await apagarAnalise(id);

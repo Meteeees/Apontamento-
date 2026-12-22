@@ -1,7 +1,7 @@
 {
-  "name": "Forja: treino, dieta e corretor de IA",
+  "name": "Forja: treino, rotina e finanças",
   "short_name": "Forja",
-  "description": "Treino com carga e progressão, gerador sem repetir exercícios, dieta, água, peso e corretor de execução com IA.",
+  "description": "Treino, dieta e corretor de IA; hábitos, blocos de horário e foco nos estudos; e controle de finanças. Tudo no aparelho.",
   "lang": "pt-BR",
   "dir": "ltr",
   "start_url": "./#/hoje",
@@ -9,15 +9,16 @@
   "display": "standalone",
   "background_color": "#0e0f12",
   "theme_color": "#0e0f12",
-  "categories": ["health", "fitness", "lifestyle"],
+  "categories": ["health", "fitness", "productivity", "finance"],
   "icons": [
     { "src": "icones/icone-192.png", "sizes": "192x192", "type": "image/png" },
     { "src": "icones/icone-512.png", "sizes": "512x512", "type": "image/png" },
     { "src": "icones/icone-mascara-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
   "shortcuts": [
-    { "name": "Treino", "short_name": "Treino", "url": "./#/treino" },
-    { "name": "Corretor de IA", "short_name": "IA", "url": "./#/ia" },
-    { "name": "Dieta", "short_name": "Dieta", "url": "./#/dieta" }
+    { "name": "Rotina de hoje", "short_name": "Rotina", "url": "./#/rotina" },
+    { "name": "Foco nos estudos", "short_name": "Foco", "url": "./#/rotina/foco" },
+    { "name": "Finanças", "short_name": "Finanças", "url": "./#/financas" },
+    { "name": "Treino", "short_name": "Treino", "url": "./#/treino" }
   ]
 }

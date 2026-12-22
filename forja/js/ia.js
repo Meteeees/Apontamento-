@@ -209,12 +209,12 @@ export const ANALISES = {
     sinalFrente: (J, S) => J.media(l => J.joelhoEq(l, S)),
     med: J => ({ tronco: J.vert('quadril', 'ombro'), prof: J.media(l => J.prof(l)), calc: J.calc(), valgo: J.valgo() }),
     regras: [
-      { id: 'raso', peso: 2, vista: 'lado diag', msg: 'Faltou profundidade', voz: 'Desce mais', dica: 'Desça até a coxa ficar pelo menos paralela ao chão (quadril na altura do joelho), se a mobilidade permitir.', f: R => { const p = R.max('prof'), k = R.min('s'); return fin(p) ? p < -0.5 && !(k < 90) : k > 100; } },
-      { id: 'valgo', peso: 3, vista: 'frente', msg: 'Joelhos entrando', voz: 'Joelhos pra fora', dica: 'Empurre os joelhos para fora, na direção dos dedos dos pés, principalmente na subida.', f: R => { const v = R.minEm('valgo', R.volta); return v < 0.8 && v < R.ini.m.valgo * 0.85; } },
-      { id: 'calcanhar', peso: 2, vista: 'lado', msg: 'Calcanhar saindo do chão', voz: 'Calcanhar no chão', dica: 'Peso no meio do pé e calcanhares firmes. Se não der, trabalhe a mobilidade do tornozelo ou use um calço baixo.', f: R => R.max('calc') - R.ini.m.calc > 0.25 },
-      { id: 'tronco', peso: 1, vista: 'lado', msg: 'Tronco inclinando demais', voz: 'Peito pra cima', dica: 'Mantenha o peito aberto e o tronco mais em pé: abra os joelhos e leve o quadril para baixo, não só para trás.', f: R => R.max('tronco') > 47 },
-      { id: 'travar', peso: 1, msg: 'Não estendeu no topo', voz: 'Estende no topo', dica: 'Termine cada repetição em pé, com quadril e joelhos estendidos.', f: R => R.maxEm('s', R.final) < 155 },
-      { id: 'rapido', peso: 1, msg: 'Descida rápida demais', voz: 'Desce devagar', dica: 'Controle a descida (2 a 3 segundos) e suba com força.', f: R => R.tIda < 0.5 }
+      { id: 'raso', peso: 2, vista: 'lado diag', msg: 'Faltou profundidade', voz: 'Desce mais', dica: 'Desça até a coxa ficar pelo menos paralela ao chão (quadril na altura do joelho), se a mobilidade permitir.', f: (R, L) => { const p = R.max('prof'), k = R.min('s'); return fin(p) ? p < L(-0.5, -0.07) && !(k < L(90, 3)) : k > L(100, 4); } },
+      { id: 'valgo', peso: 3, vista: 'frente', msg: 'Joelhos entrando', voz: 'Joelhos pra fora', dica: 'Empurre os joelhos para fora, na direção dos dedos dos pés, principalmente na subida.', f: (R, L) => { const v = R.minEm('valgo', R.volta); return v < L(0.8, -0.04) && v < R.ini.m.valgo * L(0.85, -0.03); } },
+      { id: 'calcanhar', peso: 2, vista: 'lado', msg: 'Calcanhar saindo do chão', voz: 'Calcanhar no chão', dica: 'Peso no meio do pé e calcanhares firmes. Se não der, trabalhe a mobilidade do tornozelo ou use um calço baixo.', f: (R, L) => R.max('calc') - R.ini.m.calc > L(0.32, 0.05) },
+      { id: 'tronco', peso: 1, vista: 'lado', msg: 'Tronco inclinando demais', voz: 'Peito pra cima', dica: 'Mantenha o peito aberto e o tronco mais em pé: abra os joelhos e leve o quadril para baixo, não só para trás.', f: (R, L) => R.max('tronco') > L(47, 3) },
+      { id: 'travar', peso: 1, msg: 'Não estendeu no topo', voz: 'Estende no topo', dica: 'Termine cada repetição em pé, com quadril e joelhos estendidos.', f: (R, L) => R.maxEm('s', R.final) < L(155, -4) },
+      { id: 'rapido', peso: 1, msg: 'Descida rápida demais', voz: 'Desce devagar', dica: 'Controle a descida (2 a 3 segundos) e suba com força.', f: (R, L) => R.tIda < L(0.5, -0.08) }
     ]
   },
   terra: {
@@ -224,10 +224,10 @@ export const ANALISES = {
     sinal: J => J.ang('ombro', 'quadril', 'joelho'),
     med: J => ({ joelho: J.ang('quadril', 'joelho', 'tornozelo'), th: J.horiz('quadril', 'ombro'), incl: J.incl(), barra: J.barra() }),
     regras: [
-      { id: 'quadril-sobe', peso: 3, msg: 'Quadril subiu antes do peito', voz: 'Peito e quadril juntos', dica: 'Empurre o chão com as pernas mantendo o ângulo das costas: quadril e ombros sobem juntos até a barra passar dos joelhos.', f: R => { const fr = R.ate(0.4).filter(f => fin(f.m.joelho) && fin(f.m.th)); if (fr.length < 3) return false; const a = fr[0], b = fr.at(-1); return b.m.joelho - a.m.joelho > 15 && b.m.th - a.m.th < -8; } },
-      { id: 'barra-longe', peso: 2, vista: 'lado', msg: 'Barra longe do corpo', voz: 'Barra colada', dica: 'Mantenha a barra raspando nas pernas, sobre o meio do pé, do começo ao fim.', f: R => R.maxEm('barra', R.ate(0.6)) > 0.45 },
-      { id: 'hiper', peso: 2, vista: 'lado', msg: 'Jogou o tronco para trás no topo', voz: 'Não joga pra trás', dica: 'Termine com o corpo reto, quadril embaixo dos ombros. Inclinar para trás sobrecarrega a lombar.', f: R => R.minEm('incl', R.perto()) < -12 },
-      { id: 'travar', peso: 1, msg: 'Não completou o topo', voz: 'Termina em pé', dica: 'No topo, estenda quadril e joelhos por completo, contraindo os glúteos.', f: R => R.pico.s < 165 }
+      { id: 'quadril-sobe', peso: 3, msg: 'Quadril subiu antes do peito', voz: 'Peito e quadril juntos', dica: 'Empurre o chão com as pernas mantendo o ângulo das costas: quadril e ombros sobem juntos até a barra passar dos joelhos.', f: (R, L) => { const fr = R.ate(0.4).filter(f => fin(f.m.joelho) && fin(f.m.th)); if (fr.length < 3) return false; const a = fr[0], b = fr.at(-1); return b.m.joelho - a.m.joelho > L(15, 3) && b.m.th - a.m.th < L(-8, -2); } },
+      { id: 'barra-longe', peso: 2, vista: 'lado', msg: 'Barra longe do corpo', voz: 'Barra colada', dica: 'Mantenha a barra raspando nas pernas, sobre o meio do pé, do começo ao fim.', f: (R, L) => R.maxEm('barra', R.ate(0.6)) > L(0.45, 0.06) },
+      { id: 'hiper', peso: 2, vista: 'lado', msg: 'Jogou o tronco para trás no topo', voz: 'Não joga pra trás', dica: 'Termine com o corpo reto, quadril embaixo dos ombros. Inclinar para trás sobrecarrega a lombar.', f: (R, L) => R.minEm('incl', R.perto()) < L(-12, -3) },
+      { id: 'travar', peso: 1, msg: 'Não completou o topo', voz: 'Termina em pé', dica: 'No topo, estenda quadril e joelhos por completo, contraindo os glúteos.', f: (R, L) => R.pico.s < L(165, -4) }
     ]
   },
   stiff: {
@@ -237,10 +237,10 @@ export const ANALISES = {
     sinal: J => J.ang('ombro', 'quadril', 'joelho'),
     med: J => ({ joelho: J.ang('quadril', 'joelho', 'tornozelo'), barra: J.barra() }),
     regras: [
-      { id: 'barra-longe', peso: 2, vista: 'lado', msg: 'Peso longe das pernas', voz: 'Barra colada', dica: 'Deslize a barra (ou os halteres) rente às coxas e canelas.', f: R => R.maxEm('barra', R.perto()) > 0.45 },
-      { id: 'joelho', peso: 1, msg: 'Joelhos dobrando demais', voz: 'Joelho quase reto', dica: 'No stiff os joelhos ficam levemente flexionados e parados; quem desce é o quadril, indo para trás.', f: R => R.pico.m.joelho < 135 },
-      { id: 'curto', peso: 1, msg: 'Amplitude curta', voz: 'Quadril pra trás', dica: 'Leve o quadril para trás até sentir alongar o posterior da coxa (em geral, barra abaixo dos joelhos).', f: R => R.min('s') > 125 },
-      { id: 'travar', peso: 1, msg: 'Não estendeu o quadril', voz: 'Estende o quadril', dica: 'Suba até ficar em pé, contraindo os glúteos.', f: R => R.maxEm('s', R.final) < 160 }
+      { id: 'barra-longe', peso: 2, vista: 'lado', msg: 'Peso longe das pernas', voz: 'Barra colada', dica: 'Deslize a barra (ou os halteres) rente às coxas e canelas.', f: (R, L) => R.maxEm('barra', R.perto()) > L(0.45, 0.06) },
+      { id: 'joelho', peso: 1, msg: 'Joelhos dobrando demais', voz: 'Joelho quase reto', dica: 'No stiff os joelhos ficam levemente flexionados e parados; quem desce é o quadril, indo para trás.', f: (R, L) => R.pico.m.joelho < L(135, -5) },
+      { id: 'curto', peso: 1, msg: 'Amplitude curta', voz: 'Quadril pra trás', dica: 'Leve o quadril para trás até sentir alongar o posterior da coxa (em geral, barra abaixo dos joelhos).', f: (R, L) => R.min('s') > L(125, 5) },
+      { id: 'travar', peso: 1, msg: 'Não estendeu o quadril', voz: 'Estende o quadril', dica: 'Suba até ficar em pé, contraindo os glúteos.', f: (R, L) => R.maxEm('s', R.final) < L(160, -4) }
     ]
   },
   supino: {
@@ -250,11 +250,11 @@ export const ANALISES = {
     sinal: J => J.media(l => J.ang('ombro', 'cotovelo', 'punho', l)),
     med: J => ({ ante: J.vert('cotovelo', 'punho'), qy: J.p('quadril').v >= 0.45 ? J.p('quadril').y : NaN, tl: J.tronco() }),
     regras: [
-      { id: 'gluteo', peso: 2, vista: 'lado', msg: 'Glúteo saindo do banco', voz: 'Glúteo no banco', dica: 'Mantenha o glúteo no banco; empurre o chão com os pés sem levantar o quadril.', f: R => (R.ini.m.qy - R.min('qy')) / R.ini.m.tl > 0.12 },
-      { id: 'raso', peso: 2, msg: 'Não desceu até o peito', voz: 'Desce até o peito', dica: 'Desça a barra até tocar de leve o peito (linha do mamilo), sem quicar.', f: R => R.min('s') > 100 },
-      { id: 'antebraco', peso: 1, vista: 'lado', msg: 'Antebraço inclinado embaixo', voz: 'Antebraço na vertical', dica: 'Embaixo, o punho deve ficar em cima do cotovelo (antebraço na vertical). Ajuste a largura da pegada.', f: R => R.pico.m.ante > 25 },
-      { id: 'travar', peso: 1, msg: 'Não estendeu os braços', voz: 'Estende os braços', dica: 'Suba até estender os cotovelos, sem tirar as escápulas do banco.', f: R => R.maxEm('s', R.final) < 150 },
-      { id: 'rapido', peso: 1, msg: 'Descida rápida', voz: 'Controla a descida', dica: 'Desça controlando, em 1 a 2 segundos.', f: R => R.tIda < 0.6 }
+      { id: 'gluteo', peso: 2, vista: 'lado', msg: 'Glúteo saindo do banco', voz: 'Glúteo no banco', dica: 'Mantenha o glúteo no banco; empurre o chão com os pés sem levantar o quadril.', f: (R, L) => (R.ini.m.qy - R.min('qy')) / R.ini.m.tl > L(0.12, 0.03) },
+      { id: 'raso', peso: 2, msg: 'Não desceu até o peito', voz: 'Desce até o peito', dica: 'Desça a barra até tocar de leve o peito (linha do mamilo), sem quicar.', f: (R, L) => R.min('s') > L(100, 5) },
+      { id: 'antebraco', peso: 1, vista: 'lado', msg: 'Antebraço inclinado embaixo', voz: 'Antebraço na vertical', dica: 'Embaixo, o punho deve ficar em cima do cotovelo (antebraço na vertical). Ajuste a largura da pegada.', f: (R, L) => R.pico.m.ante > L(25, 4) },
+      { id: 'travar', peso: 1, msg: 'Não estendeu os braços', voz: 'Estende os braços', dica: 'Suba até estender os cotovelos, sem tirar as escápulas do banco.', f: (R, L) => R.maxEm('s', R.final) < L(150, -4) },
+      { id: 'rapido', peso: 1, msg: 'Descida rápida', voz: 'Controla a descida', dica: 'Desça controlando, em 1 a 2 segundos.', f: (R, L) => R.tIda < L(0.6, -0.08) }
     ]
   },
   flexao: {
@@ -264,10 +264,10 @@ export const ANALISES = {
     sinal: J => J.ang('ombro', 'cotovelo', 'punho'),
     med: J => ({ linha: J.linha('ombro', 'quadril', 'tornozelo') }),
     regras: [
-      { id: 'quadril-cai', peso: 2, msg: 'Quadril caindo', voz: 'Contrai o abdômen', dica: 'Corpo reto como uma prancha: contraia abdômen e glúteos.', f: R => R.max('linha') > 0.07 },
-      { id: 'raso', peso: 2, msg: 'Faltou descer', voz: 'Desce mais', dica: 'Desça até o peito chegar perto do chão (cotovelos a 90° ou menos).', f: R => R.min('s') > 100 },
-      { id: 'quadril-alto', peso: 1, msg: 'Quadril alto demais', voz: 'Abaixa o quadril', dica: 'Alinhe ombros, quadril e tornozelos.', f: R => R.min('linha') < -0.1 },
-      { id: 'travar', peso: 1, msg: 'Não estendeu os braços', voz: 'Estende os braços', dica: 'Suba até estender os cotovelos.', f: R => R.maxEm('s', R.final) < 150 }
+      { id: 'quadril-cai', peso: 2, msg: 'Quadril caindo', voz: 'Contrai o abdômen', dica: 'Corpo reto como uma prancha: contraia abdômen e glúteos.', f: (R, L) => R.max('linha') > L(0.07, 0.015) },
+      { id: 'raso', peso: 2, msg: 'Faltou descer', voz: 'Desce mais', dica: 'Desça até o peito chegar perto do chão (cotovelos a 90° ou menos).', f: (R, L) => R.min('s') > L(100, 5) },
+      { id: 'quadril-alto', peso: 1, msg: 'Quadril alto demais', voz: 'Abaixa o quadril', dica: 'Alinhe ombros, quadril e tornozelos.', f: (R, L) => R.min('linha') < L(-0.1, -0.02) },
+      { id: 'travar', peso: 1, msg: 'Não estendeu os braços', voz: 'Estende os braços', dica: 'Suba até estender os cotovelos.', f: (R, L) => R.maxEm('s', R.final) < L(150, -4) }
     ]
   },
   rosca: {
@@ -277,11 +277,11 @@ export const ANALISES = {
     sinal: J => J.ang('ombro', 'cotovelo', 'punho'),
     med: J => ({ braco: J.vert('ombro', 'cotovelo'), incl: J.incl() }),
     regras: [
-      { id: 'embalo', peso: 2, vista: 'lado', msg: 'Usando embalo do tronco', voz: 'Sem embalo', dica: 'Tronco parado. Se precisa balançar, a carga está alta.', f: R => R.faixa('incl') > 12 },
-      { id: 'cotovelo', peso: 2, vista: 'lado', msg: 'Cotovelo indo para a frente', voz: 'Cotovelo parado', dica: 'Deixe o cotovelo fixo ao lado do corpo: só o antebraço se move.', f: R => R.pico.m.braco > 30 },
-      { id: 'topo', peso: 1, msg: 'Não subiu até o fim', voz: 'Sobe tudo', dica: 'Suba até o antebraço ficar quase vertical e contraia o bíceps.', f: R => R.min('s') > 70 },
-      { id: 'extensao', peso: 1, msg: 'Não estendeu embaixo', voz: 'Estende embaixo', dica: 'Desça até quase estender o cotovelo, usando a amplitude toda.', f: R => Math.max(R.ini.s, R.maxEm('s', R.final)) < 145 },
-      { id: 'rapido', peso: 1, msg: 'Descida rápida', voz: 'Desce devagar', dica: 'Desça em uns 2 segundos, segurando o peso.', f: R => R.tVolta < 0.6 }
+      { id: 'embalo', peso: 2, vista: 'lado', msg: 'Usando embalo do tronco', voz: 'Sem embalo', dica: 'Tronco parado. Se precisa balançar, a carga está alta.', f: (R, L) => R.faixa('incl') > L(12, 3) },
+      { id: 'cotovelo', peso: 2, vista: 'lado', msg: 'Cotovelo indo para a frente', voz: 'Cotovelo parado', dica: 'Deixe o cotovelo fixo ao lado do corpo: só o antebraço se move.', f: (R, L) => R.pico.m.braco > L(30, 4) },
+      { id: 'topo', peso: 1, msg: 'Não subiu até o fim', voz: 'Sobe tudo', dica: 'Suba até o antebraço ficar quase vertical e contraia o bíceps.', f: (R, L) => R.min('s') > L(70, 5) },
+      { id: 'extensao', peso: 1, msg: 'Não estendeu embaixo', voz: 'Estende embaixo', dica: 'Desça até quase estender o cotovelo, usando a amplitude toda.', f: (R, L) => Math.max(R.ini.s, R.maxEm('s', R.final)) < L(145, -4) },
+      { id: 'rapido', peso: 1, msg: 'Descida rápida', voz: 'Desce devagar', dica: 'Desça em uns 2 segundos, segurando o peso.', f: (R, L) => R.tVolta < L(0.6, -0.08) }
     ]
   },
   desenvolvimento: {
@@ -291,10 +291,10 @@ export const ANALISES = {
     sinal: J => J.media(l => J.ang('ombro', 'cotovelo', 'punho', l)),
     med: J => ({ e: J.ang('ombro', 'cotovelo', 'punho', 'e'), d: J.ang('ombro', 'cotovelo', 'punho', 'd'), incl: J.incl() }),
     regras: [
-      { id: 'assim', peso: 2, vista: 'frente', msg: 'Braços desiguais', voz: 'Sobe os dois juntos', dica: 'Suba os dois braços no mesmo ritmo e na mesma altura.', f: R => Math.abs(R.pico.m.e - R.pico.m.d) > 15 },
-      { id: 'lombar', peso: 2, vista: 'lado', msg: 'Arqueando a lombar', voz: 'Contrai o abdômen', dica: 'Contraia abdômen e glúteos; não incline o tronco para trás para empurrar.', f: R => R.min('incl') < -12 },
-      { id: 'travar', peso: 1, msg: 'Não estendeu em cima', voz: 'Estende em cima', dica: 'Suba até estender os cotovelos, com o peso acima da cabeça.', f: R => R.pico.s < 155 },
-      { id: 'raso', peso: 1, msg: 'Descida curta', voz: 'Desce mais', dica: 'Desça até as mãos chegarem perto da altura do queixo.', f: R => minF(R.ini.s, R.minEm('s', R.final)) > 110 }
+      { id: 'assim', peso: 2, vista: 'frente', msg: 'Braços desiguais', voz: 'Sobe os dois juntos', dica: 'Suba os dois braços no mesmo ritmo e na mesma altura.', f: (R, L) => Math.abs(R.pico.m.e - R.pico.m.d) > L(15, 3) },
+      { id: 'lombar', peso: 2, vista: 'lado', msg: 'Arqueando a lombar', voz: 'Contrai o abdômen', dica: 'Contraia abdômen e glúteos; não incline o tronco para trás para empurrar.', f: (R, L) => R.min('incl') < L(-12, -3) },
+      { id: 'travar', peso: 1, msg: 'Não estendeu em cima', voz: 'Estende em cima', dica: 'Suba até estender os cotovelos, com o peso acima da cabeça.', f: (R, L) => R.pico.s < L(155, -4) },
+      { id: 'raso', peso: 1, msg: 'Descida curta', voz: 'Desce mais', dica: 'Desça até as mãos chegarem perto da altura do queixo.', f: (R, L) => minF(R.ini.s, R.minEm('s', R.final)) > L(110, 5) }
     ]
   },
   'elevacao-lateral': {
@@ -304,12 +304,12 @@ export const ANALISES = {
     sinal: J => J.media(l => J.ang('quadril', 'ombro', 'cotovelo', l)),
     med: J => ({ e: J.ang('quadril', 'ombro', 'cotovelo', 'e'), d: J.ang('quadril', 'ombro', 'cotovelo', 'd'), cot: J.media(l => J.ang('ombro', 'cotovelo', 'punho', l)), pesc: J.pescoco() }),
     regras: [
-      { id: 'trapezio', peso: 2, vista: 'frente', msg: 'Encolhendo os ombros', voz: 'Ombro longe da orelha', dica: 'Afaste os ombros das orelhas enquanto sobe. Se não conseguir, diminua a carga.', f: R => R.pico.m.pesc < R.ini.m.pesc * 0.75 },
-      { id: 'alto', peso: 1, msg: 'Subiu acima do ombro', voz: 'Para no ombro', dica: 'Pare quando os braços chegarem na linha dos ombros; acima disso o trapézio assume.', f: R => R.pico.s > 105 },
-      { id: 'baixo', peso: 1, msg: 'Não chegou na linha do ombro', voz: 'Sobe até o ombro', dica: 'Eleve até os cotovelos ficarem na altura dos ombros.', f: R => R.pico.s < 70 },
-      { id: 'cotovelo', peso: 1, msg: 'Cotovelo dobrado demais', voz: 'Braço mais esticado', dica: 'Cotovelo só levemente dobrado e parado: quem sobe é o braço, puxado pelo ombro.', f: R => R.pico.m.cot < 130 },
-      { id: 'assim', peso: 1, vista: 'frente', msg: 'Braços em alturas diferentes', voz: 'Braços juntos', dica: 'Suba os dois braços na mesma altura e no mesmo ritmo.', f: R => Math.abs(R.pico.m.e - R.pico.m.d) > 15 },
-      { id: 'rapido', peso: 1, msg: 'Descida rápida', voz: 'Desce devagar', dica: 'Desça em uns 2 segundos, sem deixar o braço cair.', f: R => R.tVolta < 0.6 }
+      { id: 'trapezio', peso: 2, vista: 'frente', msg: 'Encolhendo os ombros', voz: 'Ombro longe da orelha', dica: 'Afaste os ombros das orelhas enquanto sobe. Se não conseguir, diminua a carga.', f: (R, L) => R.pico.m.pesc < R.ini.m.pesc * L(0.75, -0.04) },
+      { id: 'alto', peso: 1, msg: 'Subiu acima do ombro', voz: 'Para no ombro', dica: 'Pare quando os braços chegarem na linha dos ombros; acima disso o trapézio assume.', f: (R, L) => R.pico.s > L(105, 4) },
+      { id: 'baixo', peso: 1, msg: 'Não chegou na linha do ombro', voz: 'Sobe até o ombro', dica: 'Eleve até os cotovelos ficarem na altura dos ombros.', f: (R, L) => R.pico.s < L(70, -4) },
+      { id: 'cotovelo', peso: 1, msg: 'Cotovelo dobrado demais', voz: 'Braço mais esticado', dica: 'Cotovelo só levemente dobrado e parado: quem sobe é o braço, puxado pelo ombro.', f: (R, L) => R.pico.m.cot < L(130, -5) },
+      { id: 'assim', peso: 1, vista: 'frente', msg: 'Braços em alturas diferentes', voz: 'Braços juntos', dica: 'Suba os dois braços na mesma altura e no mesmo ritmo.', f: (R, L) => Math.abs(R.pico.m.e - R.pico.m.d) > L(15, 3) },
+      { id: 'rapido', peso: 1, msg: 'Descida rápida', voz: 'Desce devagar', dica: 'Desça em uns 2 segundos, sem deixar o braço cair.', f: (R, L) => R.tVolta < L(0.6, -0.08) }
     ]
   },
   remada: {
@@ -319,10 +319,10 @@ export const ANALISES = {
     sinal: J => J.ang('ombro', 'cotovelo', 'punho'),
     med: J => ({ th: J.horiz('quadril', 'ombro') }),
     regras: [
-      { id: 'embalo', peso: 2, vista: 'lado', msg: 'Usando embalo do tronco', voz: 'Tronco parado', dica: 'Mantenha o tronco fixo; puxe com as costas, sem levantar o corpo.', f: R => R.faixa('th') > 15 },
-      { id: 'tronco-alto', peso: 1, vista: 'lado', msg: 'Tronco muito em pé', voz: 'Inclina mais', dica: 'Incline o tronco para a frente (45° ou mais), com a coluna neutra.', f: R => R.media('th') > 60 },
-      { id: 'curta', peso: 1, msg: 'Puxada curta', voz: 'Puxa mais', dica: 'Puxe até o cotovelo passar da linha do tronco e aperte as escápulas.', f: R => R.min('s') > 100 },
-      { id: 'rapido', peso: 1, msg: 'Volta rápida', voz: 'Volta devagar', dica: 'Volte controlando, sem soltar o peso.', f: R => R.tVolta < 0.6 }
+      { id: 'embalo', peso: 2, vista: 'lado', msg: 'Usando embalo do tronco', voz: 'Tronco parado', dica: 'Mantenha o tronco fixo; puxe com as costas, sem levantar o corpo.', f: (R, L) => R.faixa('th') > L(15, 3) },
+      { id: 'tronco-alto', peso: 1, vista: 'lado', msg: 'Tronco muito em pé', voz: 'Inclina mais', dica: 'Incline o tronco para a frente (45° ou mais), com a coluna neutra.', f: (R, L) => R.media('th') > L(60, 4) },
+      { id: 'curta', peso: 1, msg: 'Puxada curta', voz: 'Puxa mais', dica: 'Puxe até o cotovelo passar da linha do tronco e aperte as escápulas.', f: (R, L) => R.min('s') > L(100, 5) },
+      { id: 'rapido', peso: 1, msg: 'Volta rápida', voz: 'Volta devagar', dica: 'Volte controlando, sem soltar o peso.', f: (R, L) => R.tVolta < L(0.6, -0.08) }
     ]
   },
   afundo: {
@@ -332,9 +332,9 @@ export const ANALISES = {
     sinal: J => minF(J.ang('quadril', 'joelho', 'tornozelo', 'e'), J.ang('quadril', 'joelho', 'tornozelo', 'd')),
     med: J => ({ tronco: J.vert('quadril', 'ombro'), valgo: J.valgoAfundo() }),
     regras: [
-      { id: 'valgo', peso: 2, vista: 'frente', msg: 'Joelho da frente entrando', voz: 'Joelho pra fora', dica: 'Joelho da frente alinhado com o pé, apontando para os dedos.', f: R => R.max('valgo') > 0.12 },
-      { id: 'raso', peso: 2, msg: 'Faltou descer', voz: 'Desce mais', dica: 'Desça até o joelho de trás chegar perto do chão (joelho da frente perto de 90°).', f: R => R.min('s') > 110 },
-      { id: 'tronco', peso: 1, vista: 'lado', msg: 'Tronco inclinado demais', voz: 'Tronco reto', dica: 'Mantenha o tronco mais em pé, olhando para a frente.', f: R => R.max('tronco') > 30 }
+      { id: 'valgo', peso: 2, vista: 'frente', msg: 'Joelho da frente entrando', voz: 'Joelho pra fora', dica: 'Joelho da frente alinhado com o pé, apontando para os dedos.', f: (R, L) => R.max('valgo') > L(0.12, 0.03) },
+      { id: 'raso', peso: 2, msg: 'Faltou descer', voz: 'Desce mais', dica: 'Desça até o joelho de trás chegar perto do chão (joelho da frente perto de 90°).', f: (R, L) => R.min('s') > L(110, 5) },
+      { id: 'tronco', peso: 1, vista: 'lado', msg: 'Tronco inclinado demais', voz: 'Tronco reto', dica: 'Mantenha o tronco mais em pé, olhando para a frente.', f: (R, L) => R.max('tronco') > L(30, 3) }
     ]
   },
   'elevacao-pelvica': {
@@ -344,11 +344,11 @@ export const ANALISES = {
     sinal: J => J.ang('ombro', 'quadril', 'joelho'),
     med: J => ({ joelho: J.ang('quadril', 'joelho', 'tornozelo'), linha: J.linha('ombro', 'quadril', 'joelho') }),
     regras: [
-      { id: 'curto', peso: 2, msg: 'Quadril não subiu tudo', voz: 'Sobe o quadril', dica: 'Suba até tronco e coxas ficarem alinhados, apertando o glúteo.', f: R => R.pico.s < 160 },
-      { id: 'hiper', peso: 1, vista: 'lado', msg: 'Arqueando a lombar no topo', voz: 'Costela pra baixo', dica: 'No topo, queixo levemente no peito e costelas para baixo: o movimento é do quadril, não da lombar.', f: R => R.minEm('linha', R.perto()) < -0.06 },
-      { id: 'pes-longe', peso: 1, msg: 'Pés longe demais', voz: 'Aproxima os pés', dica: 'No topo a canela deve ficar na vertical (joelho perto de 90°).', f: R => R.pico.m.joelho > 115 },
-      { id: 'pes-perto', peso: 1, msg: 'Pés perto demais', voz: 'Afasta os pés', dica: 'No topo a canela deve ficar na vertical (joelho perto de 90°).', f: R => R.pico.m.joelho < 70 },
-      { id: 'pausa', peso: 1, msg: 'Sem pausa no topo', voz: 'Segura em cima', dica: 'Segure 1 segundo no topo contraindo o glúteo.', f: R => R.duracao(R.perto(5)) < 0.3 }
+      { id: 'curto', peso: 2, msg: 'Quadril não subiu tudo', voz: 'Sobe o quadril', dica: 'Suba até tronco e coxas ficarem alinhados, apertando o glúteo.', f: (R, L) => R.pico.s < L(160, -4) },
+      { id: 'hiper', peso: 1, vista: 'lado', msg: 'Arqueando a lombar no topo', voz: 'Costela pra baixo', dica: 'No topo, queixo levemente no peito e costelas para baixo: o movimento é do quadril, não da lombar.', f: (R, L) => R.minEm('linha', R.perto()) < L(-0.06, -0.015) },
+      { id: 'pes-longe', peso: 1, msg: 'Pés longe demais', voz: 'Aproxima os pés', dica: 'No topo a canela deve ficar na vertical (joelho perto de 90°).', f: (R, L) => R.pico.m.joelho > L(115, 5) },
+      { id: 'pes-perto', peso: 1, msg: 'Pés perto demais', voz: 'Afasta os pés', dica: 'No topo a canela deve ficar na vertical (joelho perto de 90°).', f: (R, L) => R.pico.m.joelho < L(70, -5) },
+      { id: 'pausa', peso: 1, msg: 'Sem pausa no topo', voz: 'Segura em cima', dica: 'Segure 1 segundo no topo contraindo o glúteo.', f: (R, L) => R.duracao(R.perto(5)) < L(0.3, -0.06) }
     ]
   },
   'barra-fixa': {
@@ -358,9 +358,9 @@ export const ANALISES = {
     sinal: J => J.media(l => J.ang('ombro', 'cotovelo', 'punho', l)),
     med: J => ({ queixo: J.queixo(), qx: J.quadrilX() }),
     regras: [
-      { id: 'queixo', peso: 2, msg: 'Queixo não passou da barra', voz: 'Queixo na barra', dica: 'Suba até o queixo passar da barra, levando os cotovelos para baixo e para trás.', f: R => R.minEm('queixo', R.perto()) > -0.25 },
-      { id: 'extensao', peso: 1, msg: 'Não estendeu embaixo', voz: 'Estende embaixo', dica: 'Desça até quase estender os braços.', f: R => Math.max(R.ini.s, R.maxEm('s', R.final)) < 150 },
-      { id: 'balanco', peso: 1, msg: 'Balançando o corpo', voz: 'Sem balanço', dica: 'Contraia abdômen e glúteos e evite usar embalo.', f: R => R.faixa('qx') > 0.35 }
+      { id: 'queixo', peso: 2, msg: 'Queixo não passou da barra', voz: 'Queixo na barra', dica: 'Suba até o queixo passar da barra, levando os cotovelos para baixo e para trás.', f: (R, L) => R.minEm('queixo', R.perto()) > L(-0.25, 0.05) },
+      { id: 'extensao', peso: 1, msg: 'Não estendeu embaixo', voz: 'Estende embaixo', dica: 'Desça até quase estender os braços.', f: (R, L) => Math.max(R.ini.s, R.maxEm('s', R.final)) < L(150, -4) },
+      { id: 'balanco', peso: 1, msg: 'Balançando o corpo', voz: 'Sem balanço', dica: 'Contraia abdômen e glúteos e evite usar embalo.', f: (R, L) => R.faixa('qx') > L(0.35, 0.06) }
     ]
   },
   'triceps-polia': {
@@ -370,9 +370,9 @@ export const ANALISES = {
     sinal: J => J.media(l => J.ang('ombro', 'cotovelo', 'punho', l)),
     med: J => ({ braco: J.vert('ombro', 'cotovelo') }),
     regras: [
-      { id: 'cotovelo', peso: 2, vista: 'lado', msg: 'Cotovelo saindo do lugar', voz: 'Cotovelo colado', dica: 'Cotovelos fixos ao lado do corpo: só o antebraço se move.', f: R => R.faixa('braco') > 20 || R.max('braco') > 35 },
-      { id: 'extensao', peso: 1, msg: 'Não estendeu tudo', voz: 'Estende tudo', dica: 'Estenda totalmente o cotovelo embaixo e contraia o tríceps.', f: R => R.pico.s < 155 },
-      { id: 'rapido', peso: 1, msg: 'Volta rápida', voz: 'Volta devagar', dica: 'Volte controlando, em 1 a 2 segundos.', f: R => R.tVolta < 0.6 }
+      { id: 'cotovelo', peso: 2, vista: 'lado', msg: 'Cotovelo saindo do lugar', voz: 'Cotovelo colado', dica: 'Cotovelos fixos ao lado do corpo: só o antebraço se move.', f: (R, L) => R.faixa('braco') > L(20, 3) || R.max('braco') > L(35, 4) },
+      { id: 'extensao', peso: 1, msg: 'Não estendeu tudo', voz: 'Estende tudo', dica: 'Estenda totalmente o cotovelo embaixo e contraia o tríceps.', f: (R, L) => R.pico.s < L(155, -4) },
+      { id: 'rapido', peso: 1, msg: 'Volta rápida', voz: 'Volta devagar', dica: 'Volte controlando, em 1 a 2 segundos.', f: (R, L) => R.tVolta < L(0.6, -0.08) }
     ]
   },
   'leg-press': {
@@ -382,9 +382,9 @@ export const ANALISES = {
     sinal: J => J.ang('quadril', 'joelho', 'tornozelo'),
     med: J => ({ quadril: J.ang('ombro', 'quadril', 'joelho') }),
     regras: [
-      { id: 'travar', peso: 2, msg: 'Travando os joelhos', voz: 'Não trava o joelho', dica: 'No topo, pare um pouco antes de travar totalmente os joelhos.', f: R => Math.max(R.ini.s, R.maxEm('s', R.final)) > 176 },
-      { id: 'fundo', peso: 2, msg: 'Fundo demais', voz: 'Não desce tanto', dica: 'Desça só até onde o quadril e a lombar continuam colados no encosto.', f: R => R.min('quadril') < 45 },
-      { id: 'raso', peso: 1, msg: 'Descida curta', voz: 'Desce mais', dica: 'Desça até os joelhos chegarem perto de 90°.', f: R => R.min('s') > 110 }
+      { id: 'travar', peso: 2, msg: 'Travando os joelhos', voz: 'Não trava o joelho', dica: 'No topo, pare um pouco antes de travar totalmente os joelhos.', f: (R, L) => Math.max(R.ini.s, R.maxEm('s', R.final)) > L(176, 1) },
+      { id: 'fundo', peso: 2, msg: 'Fundo demais', voz: 'Não desce tanto', dica: 'Desça só até onde o quadril e a lombar continuam colados no encosto.', f: (R, L) => R.min('quadril') < L(45, -4) },
+      { id: 'raso', peso: 1, msg: 'Descida curta', voz: 'Desce mais', dica: 'Desça até os joelhos chegarem perto de 90°.', f: (R, L) => R.min('s') > L(110, 5) }
     ]
   },
   prancha: {
@@ -398,7 +398,8 @@ export const ANALISES = {
     ]
   }
 };
-for (const [id, a] of Object.entries(ANALISES)) { a.id = id; a.pMin ??= 0.35; }
+// v: versão das regras; ao mudar os limites de um exercício, aumente v (as correções antigas deixam de valer para ele)
+for (const [id, a] of Object.entries(ANALISES)) { a.id = id; a.pMin ??= 0.35; a.v ??= 1; }
 
 // ---------------- suavização (filtro One Euro) ----------------
 class UmEuro {
@@ -499,11 +500,43 @@ class Contador {
   }
 }
 
+// ---------------- aprendendo com as correções ----------------
+// Cada limite de regra vira L(padrão, passo) = padrão + passo × s. s = 0 é o padrão; s > 0 marca menos; s < 0 marca mais.
+const GRADE = Array.from({ length: 17 }, (_, i) => -4 + i * 0.5);
+
+/**
+ * O que a IA aprendeu com as correções num exercício: para cada regra, a tolerância que mais acerta
+ * as repetições que você corrigiu (com uma leve preferência pelo padrão). n = repetições corrigidas.
+ */
+export function aprendido(analises, aid) {
+  const A = ANALISES[aid], ex = {};
+  let n = 0;
+  for (const a of analises) {
+    if (a.analiseId !== aid || a.versao !== A?.v) continue;
+    for (const r of a.porRep || []) {
+      if (!r.fb || !r.c) continue;
+      n++;
+      for (const [id, y] of Object.entries(r.fb)) if (fin(r.c[id])) (ex[id] ||= []).push([r.c[id], y]);
+    }
+  }
+  const tol = {};
+  for (const [id, es] of Object.entries(ex)) {
+    let melhor = 0, custo = Infinity;
+    for (const s of GRADE) {
+      let k = 0.15 * Math.abs(s);
+      for (const [c, y] of es) if ((s < c) !== !!y) k++; // com tolerância s, a repetição é marcada se s < c
+      if (k < custo - 1e-9) { custo = k; melhor = s; }
+    }
+    if (melhor) tol[id] = melhor;
+  }
+  return { tol, n };
+}
+
 // ---------------- a sessão (uma série) ----------------
 export class Sessao {
-  constructor(aid, { voz = false, respiracao = false } = {}) {
+  constructor(aid, { voz = false, respiracao = false, tol = {} } = {}) {
     const A = this.A = ANALISES[aid];
-    this.voz = voz; this.resp = respiracao;
+    this.voz = voz; this.resp = respiracao; this.tol = tol;
     this.fP = Array.from({ length: 33 }, () => [new UmEuro(), new UmEuro()]);
     this.fW = Array.from({ length: 33 }, () => [new UmEuro(), new UmEuro(), new UmEuro()]);
     this.vis = new Float32Array(33); this.temVis = false;
@@ -625,11 +658,14 @@ export class Sessao {
     const cv = {};
     for (const f of R.todos) if (f.v) cv[f.v] = (cv[f.v] || 0) + 1;
     const vr = Object.entries(cv).sort((a, b) => b[1] - a[1])[0]?.[0] || this.vista;
+    const c = {};
     for (const r of A.regras) {
       if (r.vista && !r.vista.split(' ').includes(vr)) continue;
-      let x = false;
-      try { x = !!r.f(R); } catch { /* medida faltando */ }
-      if (x) probs.push(r);
+      const marca = s => { try { return !!r.f(R, (d, p) => d + p * s); } catch { return false; /* medida faltando */ } };
+      if (marca(this.tol[r.id] || 0)) probs.push(r);
+      // tolerância a partir da qual esta repetição deixa de ser marcada: é com isso que a IA aprende com as suas correções
+      const k = GRADE.findIndex(s => !marca(s));
+      c[r.id] = k === 0 ? -99 : k < 0 ? 99 : GRADE[k];
     }
     probs.sort((a, b) => b.peso - a.peso);
     const nota = Math.max(30, 100 - probs.reduce((s, r) => s + r.peso * 12, 0));
@@ -638,10 +674,11 @@ export class Sessao {
       if (ant) {
         ant.probs = [...new Set([...ant.probs, ...probs.map(r => r.id)])];
         ant.nota = Math.min(ant.nota, nota);
+        for (const id in c) ant.c[id] = Math.max(ant.c[id] ?? -99, c[id]);
         return;
       }
     }
-    const reg = { n: this.reps.length + 1, l: tr.l, nota, probs: probs.map(r => r.id), tIda: R.tIda, tVolta: R.tVolta, pico: R.pico.s, t: R.ini.t };
+    const reg = { n: this.reps.length + 1, l: tr.l, nota, probs: probs.map(r => r.id), tIda: R.tIda, tVolta: R.tVolta, pico: R.pico.s, t: R.ini.t, c, vista: vr };
     this.reps.push(reg);
     const top = probs[0];
     this.ultima = { nota, msg: top ? top.msg : 'Boa repetição', ruim: !!top, t };
@@ -677,7 +714,7 @@ export class Sessao {
     const vista = Object.entries(this.vistas).sort((a, b) => b[1] - a[1])[0][0];
     const passo = Math.max(1, Math.ceil(this.serie.length / 300));
     const serie = this.serie.filter((_, i) => i % passo === 0).map(([t, v]) => [Math.round((t - this.t0) * 100) / 100, Math.round(v * 10) / 10]);
-    const base = { analiseId: A.id, nome: A.nome, rot: A.rot, dur: Math.round(dur), vista, serie };
+    const base = { analiseId: A.id, versao: A.v, nome: A.nome, rot: A.rot, dur: Math.round(dur), vista, serie };
     if (A.iso) {
       const I = this.iso, tempo = Math.round(I.tempo);
       return { ...base, iso: true, reps: tempo, parciais: 0, nota: tempo ? Math.max(30, Math.round(100 * I.ok / Math.max(0.01, I.tempo))) : 0,
@@ -689,7 +726,7 @@ export class Sessao {
       ...base, reps: n, parciais: this.parciais,
       nota: n ? Math.round(reps.reduce((s, r) => s + r.nota, 0) / n) : 0,
       problemas: A.regras.filter(r => cont[r.id]).map(r => ({ id: r.id, msg: r.msg, dica: r.dica, n: cont[r.id], peso: r.peso })).sort((a, b) => b.n * b.peso - a.n * a.peso),
-      porRep: reps.map(r => ({ nota: r.nota, probs: r.probs, tIda: Math.round(r.tIda * 100) / 100, tVolta: Math.round(r.tVolta * 100) / 100, v: Math.round(r.pico) })),
+      porRep: reps.map(r => ({ nota: r.nota, probs: r.probs, tIda: Math.round(r.tIda * 100) / 100, tVolta: Math.round(r.tVolta * 100) / 100, v: Math.round(r.pico), c: r.c, vista: r.vista })),
       tst: Math.round(reps.reduce((s, r) => s + r.tIda + r.tVolta, 0)),
       fases: A.fases
     };

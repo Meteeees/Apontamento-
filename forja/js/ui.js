@@ -54,7 +54,65 @@ const I = {
   sol: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>',
   lua: '<path d="M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z"/>',
   regua: '<path d="m3.5 16.5 13-13 4 4-13 13z"/><path d="m7.5 12.5 2 2M10.5 9.5l1.5 1.5M13.5 6.5l2 2"/>',
-  pausa: '<path d="M8.5 5.5v13M15.5 5.5v13"/>'
+  pausa: '<path d="M8.5 5.5v13M15.5 5.5v13"/>',
+  // rotina
+  habitos: '<path d="M4 6.5 5.8 8.3 9 5M4 13l1.8 1.8L9 11.5M4 19.5l1.8 1.8L9 18"/><path d="M12.5 7H20M12.5 13.5H20M12.5 20H20"/>',
+  semana: '<rect x="3.5" y="4.5" width="17" height="15.5" rx="2.5"/><path d="M3.5 9h17"/><path d="M7.5 12v5M12 12v2.5M16.5 13.5V17"/>',
+  foco: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.6"/><circle cx="12" cy="12" r=".9"/>',
+  cama: '<path d="M3.5 18.5v-12M3.5 15h17M20.5 18.5v-5a3 3 0 0 0-3-3h-7V15"/><circle cx="7" cy="11.4" r="1.7"/>',
+  alarme: '<circle cx="12" cy="13" r="6.8"/><path d="M12 9.5V13l2.4 1.6M3.8 6.6 7 3.9M20.2 6.6 17 3.9M7.2 18.4 5.6 20.4M16.8 18.4l1.6 2"/>',
+  mala: '<rect x="3.5" y="8" width="17" height="11.5" rx="2.2"/><path d="M9 8V6.3A1.8 1.8 0 0 1 10.8 4.5h2.4A1.8 1.8 0 0 1 15 6.3V8M3.5 13h17M12 12v2"/>',
+  capelo: '<path d="M2.5 9.6 12 5l9.5 4.6L12 14.2z"/><path d="M6.5 11.6v4.6c1.5 1.5 3.3 2.2 5.5 2.2s4-.7 5.5-2.2v-4.6M21.5 9.6v5"/>',
+  redacao: '<path d="M6 3.5h8.5L19 8v12.5H6z"/><path d="M14.2 3.7v4.6H19M9 12.3h7M9 16h5"/>',
+  sinc: '<path d="M5 10.5a7.2 7.2 0 0 1 12.6-3.2L20 9.5"/><path d="M20 4.8v4.7h-4.7"/><path d="M19 13.5a7.2 7.2 0 0 1-12.6 3.2L4 14.5"/><path d="M4 19.2v-4.7h4.7"/>',
+  tablet: '<rect x="4.6" y="2.8" width="14.8" height="18.4" rx="2"/><path d="M10.8 18.3h2.4"/>',
+  celular: '<rect x="7" y="2.8" width="10" height="18.4" rx="2.3"/><path d="M10.8 18.2h2.4"/>',
+  semcelular: '<path d="M7 7.6v11.3a2.3 2.3 0 0 0 2.3 2.3h5.4a2.3 2.3 0 0 0 2.2-1.7M8.2 3.1a2.3 2.3 0 0 1 1.1-.3h5.4A2.3 2.3 0 0 1 17 5.1v8.6M3.8 4.2l16.4 16"/>',
+  camiseta: '<path d="M8.6 4 3.8 6.6l1.9 4L8 9.8V20h8V9.8l2.3.8 1.9-4L15.4 4a3.5 3.5 0 0 1-6.8 0z"/>',
+  quimono: '<path d="M8 3.5 4 6v7h3.5M16 3.5 20 6v7h-3.5"/><path d="M8 3.5l4 8 4-8M7.5 8.5v12h9v-12M7.5 14.5h9M12 14.5l-1.6 3.5M12 14.5l1.6 3.5"/>',
+  calculadora: '<rect x="5" y="3.5" width="14" height="17" rx="2.2"/><path d="M8.2 7.7h7.6M8.6 12h.1M12 12h.1M15.4 12h.1M8.6 16.2h.1M12 16.2h.1M15.4 16.2h.1"/>',
+  letras: '<path d="M3.2 18 8 6l4.8 12M5 14h6"/><circle cx="17.2" cy="14.9" r="3"/><path d="M20.2 11.6V18"/>',
+  monitor: '<rect x="3" y="4.5" width="18" height="12" rx="2.2"/><path d="M9 20h6M12 16.5V20"/>',
+  justica: '<path d="M12 4v16M8 20h8M5 7.2h14"/><path d="m5 7.2-2.6 6a2.8 2.8 0 0 0 5.2 0zM19 7.2l-2.6 6a2.8 2.8 0 0 0 5.2 0z"/>',
+  cafe: '<path d="M5 9h12v5.5a4.5 4.5 0 0 1-4.5 4.5h-3A4.5 4.5 0 0 1 5 14.5z"/><path d="M17 10.5h1.1a2.4 2.4 0 0 1 0 4.8H17M8.8 3.4v2.2M13.2 3.4v2.2"/>',
+  bandeira: '<path d="M5.5 21V4h12l-2.4 4.2 2.4 4.3h-12"/>',
+  adiar: '<path d="M4 12h12M11.5 7l5 5-5 5M20 5v14"/>',
+  tesoura: '<circle cx="6.3" cy="7" r="2.5"/><circle cx="6.3" cy="17" r="2.5"/><path d="M8.5 8.4 20 17M8.5 15.6 20 7"/>',
+  sino: '<path d="M6.5 10a5.5 5.5 0 0 1 11 0c0 5 2 6.5 2 6.5h-15s2-1.5 2-6.5z"/><path d="M10 19.5a2.2 2.2 0 0 0 4 0"/>',
+  musica: '<circle cx="7" cy="17.5" r="2.5"/><circle cx="17" cy="15.5" r="2.5"/><path d="M9.5 17.5v-11l10-2v11"/>',
+  coracao: '<path d="M12 20S3.8 15.2 3.8 9.3A4.4 4.4 0 0 1 12 7.2a4.4 4.4 0 0 1 8.2 2.1C20.2 15.2 12 20 12 20z"/>',
+  planta: '<path d="M4 20c0-7 5-13 16-14 0 9-4.5 14-11 14-2 0-3.3-.7-4-2"/><path d="M4 20c2.5-5 6-8 10-9.5"/>',
+  aviao: '<path d="M10.6 13.4 3.5 11l17-7-7 17z"/><path d="M10.6 13.4 20.5 4"/>',
+  casa: '<path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-5h4v5"/>',
+  // finanças
+  carteira: '<path d="M17.5 8V5.5H6A2.5 2.5 0 0 0 3.5 8v9.5A2.5 2.5 0 0 0 6 20h12a2.5 2.5 0 0 0 2.5-2.5v-7A2.5 2.5 0 0 0 18 8H6"/><path d="M20.5 12h-4a2 2 0 0 0 0 4h4"/>',
+  resumo: '<path d="M12 3.5a8.5 8.5 0 1 0 8.5 8.5H12z"/><path d="M15.5 3.9a8.5 8.5 0 0 1 4.7 4.6h-4.7z"/>',
+  extrato: '<path d="M6 3.5h12v17l-2-1.5-2 1.5-2-1.5-2 1.5-2-1.5-2 1.5z"/><path d="M9 8.5h6M9 12.5h6"/>',
+  planejar: '<path d="M4 18.5h16"/><path d="M4 15 9 9.5l3.5 3L19.5 5"/><path d="M15 5h4.5v4.5"/>',
+  analise: '<path d="M5 20v-8M12 20V4.5M19 20v-5.5"/>',
+  cartao: '<rect x="3" y="5.5" width="18" height="13" rx="2.5"/><path d="M3 10h18M6.5 14.8h4"/>',
+  banco: '<path d="M3.5 9.5 12 4l8.5 5.5zM5.5 9.5V17M10 9.5V17M14 9.5V17M18.5 9.5V17M3.5 20h17M4.5 17h15"/>',
+  cofre: '<rect x="3.5" y="4.5" width="17" height="14" rx="2.3"/><circle cx="12" cy="11.5" r="3.2"/><path d="M12 8.3V7M12 16v-1.3M15.2 11.5h1.3M6.8 18.5v1.8M17.2 18.5v1.8"/>',
+  cedula: '<rect x="2.8" y="6.5" width="18.4" height="11" rx="1.9"/><circle cx="12" cy="12" r="2.6"/><path d="M6 9.6v.1M18 14.3v.1"/>',
+  carrinho: '<path d="M2.8 4.5h2.3l2.1 10a1.7 1.7 0 0 0 1.7 1.4h7.7a1.7 1.7 0 0 0 1.7-1.3L20 8H6"/><circle cx="9.6" cy="19.5" r="1.2"/><circle cx="16.4" cy="19.5" r="1.2"/>',
+  onibus: '<rect x="4.5" y="4" width="15" height="13" rx="2.3"/><path d="M4.5 11h15M12 4v7M7.5 17v2.5M16.5 17v2.5M7.9 14h.1M16 14h.1"/>',
+  carro: '<path d="M4 16.5v-4l1.9-4.9A2 2 0 0 1 7.8 6.3h8.4a2 2 0 0 1 1.9 1.3l1.9 4.9v4z"/><path d="M4 12.5h16M6 16.5v2M18 16.5v2M7.4 14.5h.1M16.5 14.5h.1"/>',
+  wifi: '<path d="M3 9.7a13.5 13.5 0 0 1 18 0M6 13.2a9 9 0 0 1 12 0M9 16.5a4.6 4.6 0 0 1 6 0M12 19.6v.1"/>',
+  jogo: '<path d="M7.5 7.5h9a4.5 4.5 0 0 1 4.4 5.4l-.7 3.4a2.2 2.2 0 0 1-4 .8L15 15H9l-1.2 2.1a2.2 2.2 0 0 1-4-.8l-.7-3.4a4.5 4.5 0 0 1 4.4-5.4z"/><path d="M8.5 10v3M7 11.5h3M15.6 11.5h.1"/>',
+  sacola: '<path d="M5.5 8h13l1 12h-15z"/><path d="M8.8 10.5V7a3.2 3.2 0 0 1 6.4 0v3.5"/>',
+  presente: '<rect x="4" y="9" width="16" height="11" rx="1.6"/><path d="M4 13.2h16M12 9v11M12 9C10.5 5 6 5 6.5 7.7 6.8 9 9.5 9 12 9zM12 9c1.5-4 6-4 5.5-1.3C17.2 9 14.5 9 12 9z"/>',
+  pata: '<circle cx="6.8" cy="10.8" r="1.6"/><circle cx="10" cy="7" r="1.6"/><circle cx="14" cy="7" r="1.6"/><circle cx="17.2" cy="10.8" r="1.6"/><path d="M12 12.2c-2.6 0-4.7 2.6-4.7 4.8 0 1.6 1.3 2.5 2.7 2.2 1.3-.3 2.7-.3 4 0 1.4.3 2.7-.6 2.7-2.2 0-2.2-2.1-4.8-4.7-4.8z"/>',
+  tablet: '<rect x="5" y="3" width="14" height="18" rx="2.3"/><path d="M10.8 18h2.4"/>',
+  chave: '<circle cx="8" cy="15.5" r="3.9"/><path d="m10.8 12.7 8.7-8.7M16.3 7.2l2.5 2.5M13.5 10l1.9 1.9"/>',
+  luz: '<path d="M9 17.5h6M10 20.5h4"/><path d="M8.8 14.8a6 6 0 1 1 6.4 0c-.7.5-1 1.2-1 2.7h-4.4c0-1.5-.3-2.2-1-2.7z"/>',
+  olho: '<path d="M2.8 12S6.2 5.8 12 5.8 21.2 12 21.2 12 17.8 18.2 12 18.2 2.8 12 2.8 12z"/><circle cx="12" cy="12" r="2.8"/>',
+  semolho: '<path d="M5.2 8.2C3.6 9.9 2.8 12 2.8 12S6.2 18.2 12 18.2c1.5 0 2.8-.4 4-1M9 6.3a8.7 8.7 0 0 1 3-.5c5.8 0 9.2 6.2 9.2 6.2a16 16 0 0 1-2.3 3.1M10 10a2.8 2.8 0 0 0 4 4M4 4l16 16"/>',
+  filtro: '<path d="M4 6.5h16M7 12h10M10 17.5h4"/>',
+  transferir: '<path d="M4 9h15M15 5l4 4-4 4M20 15.5H5M9 11.5l-4 4 4 4"/>',
+  compartilhar: '<circle cx="6" cy="12" r="2.5"/><circle cx="17.5" cy="5.8" r="2.5"/><circle cx="17.5" cy="18.2" r="2.5"/><path d="m8.2 10.8 7-3.8M8.2 13.2l7 3.8"/>',
+  cadeado: '<rect x="5" y="10.5" width="14" height="9.5" rx="2.2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/>',
+  sobe: '<path d="M12 19V6M6.5 11 12 5.5l5.5 5.5"/>',
+  desce: '<path d="M12 5v13M6.5 13l5.5 5.5 5.5-5.5"/>'
 };
 export const ICONES = I;
 export const ico = (n, cls = '') => `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true">${I[n] || ''}</svg>`;
@@ -85,6 +143,15 @@ export function toast(msg, ms = 2800) {
   tToast = setTimeout(() => t.classList.remove('show'), ms);
 }
 
+/** Aviso com um botão (ex.: Desfazer). */
+export function toastAcao(msg, rotulo, fn, ms = 5000) {
+  toast(msg, ms);
+  const t = $('#toast'), b = document.createElement('button');
+  b.textContent = rotulo;
+  b.onclick = () => { t.classList.remove('show'); fn(); };
+  t.append(b);
+}
+
 // ---------- folhas (sobem de baixo; o botão Voltar do celular fecha) ----------
 const pilha = [];
 let aposPop = null;
@@ -93,12 +160,17 @@ addEventListener('popstate', () => {
   if (pilha.length) pilha.at(-1).fecharSemHistorico();
 });
 export const temFolha = () => pilha.length > 0;
+/** Cada tela diz como se redesenhar quando chegam dados de outro aparelho, sem perder filtro, dia nem rolagem. false: precisa da tela do zero. */
+let refazer = null;
+export const aoAtualizar = fn => { refazer = fn; };
+export const refazerTela = () => !!refazer && refazer() !== false;
 /** Fecha tudo sem mexer no histórico (usado quando a tela muda por outro caminho). */
 export const fecharFolhas = () => [...pilha].forEach(f => f.fecharSemHistorico());
 /** Parâmetros depois do "?" no endereço (#/rota?chave=valor). */
 export const parametros = () => new URLSearchParams(location.hash.split('?')[1] || '');
 
 export function folha(html, { aoFechar, classe = '' } = {}) {
+  $('#toast')?.classList.remove('show'); // um aviso antigo não pode ficar em cima dos botões da folha
   const raiz = document.createElement('div');
   raiz.className = 'camada';
   raiz.innerHTML = `<div class="veu"></div><div class="folha ${classe}" role="dialog" aria-modal="true"><div class="pega" aria-hidden="true"></div>${html}</div>`;
@@ -117,7 +189,8 @@ export function folha(html, { aoFechar, classe = '' } = {}) {
   };
   const api = {
     el: raiz.querySelector('.folha'),
-    fechar() { if (sumir()) { aposPop = () => {}; history.back(); } },
+    /** Fecha e, se vier uma função, chama depois que o histórico voltou (serve para abrir a próxima folha). */
+    fechar(depois) { if (sumir()) { aposPop = typeof depois === 'function' ? depois : () => {}; history.back(); } },
     fecharSemHistorico: sumir
   };
   pilha.push(api);
@@ -148,6 +221,69 @@ export function confirmar(msg, { ok = 'Confirmar', perigo = false, detalhe = '' 
     { aoFechar: () => res(r) });
     f.el.querySelector('[data-sim]').onclick = () => { r = true; f.fechar(); };
   });
+}
+
+/** Menu de opções em uma folha. opcoes: [{ id, n, ic, d, cor, perigo }]. Resolve com o id (ou null). */
+export function escolher(titulo, opcoes, { valor, detalhe = '' } = {}) {
+  return new Promise(res => {
+    let r = null;
+    const f = folha(`<h3 class="ft">${esc(titulo)}</h3>${detalhe ? `<p class="mut peq">${esc(detalhe)}</p>` : ''}<div class="menu">${opcoes.map(o =>
+      `<button data-id="${esc(o.id)}" class="${o.perigo ? 'perigo-t' : ''}" ${o.id === valor ? 'aria-current="true"' : ''}>${o.cor ? bolha(o.ic || 'bandeira', o.cor, 'p') : ico(o.ic || 'seta')}<span class="menu-t"><b>${esc(o.n)}</b>${o.d ? `<small>${esc(o.d)}</small>` : ''}</span>${o.id === valor ? ico('check', 'marcado') : ''}</button>`).join('')}</div>`,
+    { aoFechar: () => { if (r === null) res(null); } });
+    f.el.addEventListener('click', e => { const b = e.target.closest('[data-id]'); if (b) { r = opcoes.find(o => String(o.id) === b.dataset.id).id; f.fechar(() => res(r)); } });
+  });
+}
+/** Pede um texto curto. Resolve com o texto ou null se a pessoa cancelar. */
+export function perguntar(titulo, { valor = '', ph = '', ok = 'Salvar', max = 80, modo = 'text', detalhe = '' } = {}) {
+  return new Promise(res => {
+    let r = null;
+    const f = folha(`<h3 class="ft">${esc(titulo)}</h3>${detalhe ? `<p class="mut peq">${esc(detalhe)}</p>` : ''}<label class="campo"><input id="pgTxt" placeholder="${esc(ph)}" value="${esc(valor)}" maxlength="${max}" inputmode="${modo}" aria-label="${esc(titulo)}"></label>
+      <div class="lin2"><button class="btn s" data-fechar>Cancelar</button><button class="btn p" id="pgOk">${esc(ok)}</button></div>`, { aoFechar: () => { if (r === null) res(null); } });
+    const i = f.el.querySelector('#pgTxt'), vai = () => { r = i.value.trim(); f.fechar(() => res(r)); };
+    setTimeout(() => i.focus(), 280);
+    f.el.querySelector('#pgOk').onclick = vai;
+    i.onkeydown = e => { if (e.key === 'Enter') vai(); };
+  });
+}
+
+/** Pede para o app redesenhar as abas (pontos de "em andamento"). */
+export const avisarMenus = () => dispatchEvent(new Event('fj-menus'));
+
+// ---------- peças ----------
+/** Ícone em uma bolinha colorida. */
+export const bolha = (ic, cor, cls = '') => `<span class="bolha ${cls}" style="--c:${cor}">${ico(ic)}</span>`;
+/** O X do calendário, desenhado à mão. */
+export const marcaX = (cls = '') => `<svg class="mx ${cls}" viewBox="0 0 40 40" aria-hidden="true"><path d="M8.5 7.5C15 14 23 23.5 32 33"/><path d="M32.5 6.5C25 15 16 24 7 32.5"/></svg>`;
+/** Botões lado a lado. opcoes: [[valor, nome]] */
+export const seg = (nome, opcoes, valor) => `<div class="seg" data-seg="${nome}" role="group">${opcoes.map(([v, n]) => `<button type="button" data-v="${esc(v)}" class="${String(v) === String(valor) ? 'on' : ''}" aria-pressed="${String(v) === String(valor)}">${n}</button>`).join('')}</div>`;
+/** Marca o botão tocado de um .seg (ou de fichas .chips com data-seg) e devolve o valor. */
+export function tocarSeg(e, raiz) {
+  const b = e.target.closest('[data-seg] [data-v]');
+  if (!b || !raiz.contains(b)) return null;
+  const g = b.closest('[data-seg]');
+  g.querySelectorAll('[data-v]').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); });
+  return { nome: g.dataset.seg, v: b.dataset.v };
+}
+export const valorSeg = (raiz, nome) => raiz.querySelector(`[data-seg="${nome}"] .on`)?.dataset.v ?? null;
+export const fichas = (nome, opcoes, valor, cls = '') => `<div class="chips ${cls}" data-seg="${nome}" role="group">${opcoes.map(([v, n, cor, ic]) => `<button type="button" data-v="${esc(v)}" class="chip ${String(v) === String(valor) ? 'on' : ''}" aria-pressed="${String(v) === String(valor)}" ${cor ? `style="--c:${cor}"` : ''}>${ic ? ico(ic, 'pq') : ''}${esc(n)}</button>`).join('')}</div>`;
+export const campoCores = (cores, valor, nome = 'cor') => `<div class="cores" data-seg="${nome}" role="group" aria-label="Cor">${cores.map((c, i) => `<button type="button" data-v="${c}" class="${c === valor ? 'on' : ''}" style="--c:${c}" aria-label="Cor ${i + 1}" aria-pressed="${c === valor}">${ico('check')}</button>`).join('')}</div>`;
+export const campoIcones = (lista, valor, nome = 'ic') => `<div class="icones" data-seg="${nome}" role="group" aria-label="Ícone">${lista.map(i => `<button type="button" data-v="${i}" class="${i === valor ? 'on' : ''}" aria-label="Ícone ${i}" aria-pressed="${i === valor}">${ico(i)}</button>`).join('')}</div>`;
+/** Toque longo (e botão direito) em elementos que casam com o seletor. */
+export function toqueLongo(raiz, seletor, fn) {
+  let t = null, x = 0, y = 0, feito = false;
+  const cancela = () => { clearTimeout(t); t = null; };
+  raiz.onpointerdown = e => {
+    const el = e.target.closest(seletor);
+    feito = false; cancela();
+    if (!el) return;
+    x = e.clientX; y = e.clientY;
+    t = setTimeout(() => { feito = true; navigator.vibrate?.(12); fn(el); }, 480);
+  };
+  raiz.onpointermove = e => { if (t && Math.hypot(e.clientX - x, e.clientY - y) > 9) cancela(); };
+  raiz.onpointerup = raiz.onpointercancel = cancela;
+  raiz.oncontextmenu = e => { if (e.target.closest(seletor)) e.preventDefault(); };
+  /** O clique que vem depois do toque longo deve ser ignorado. */
+  return () => { const f = feito; feito = false; return f; };
 }
 
 // ---------- gráficos ----------
