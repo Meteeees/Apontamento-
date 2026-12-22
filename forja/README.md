@@ -72,6 +72,8 @@ corrigir falando ("era 45", "muda para mercado").
 - **Microfone** na barra de cima, nas três áreas, e o atalho "Falar" ao segurar o ícone do Forja.
 - **Opa Forja** (https://meteeees.github.io/Apontamento-/opa-forja/): um segundo ícone que abre já ouvindo. Serve para chamar
   pelo assistente do celular ("Ok Google, abrir Opa Forja") ou pelo botão lateral, nos aparelhos que deixam escolher um app.
+  Com `#ouvir` no endereço, abre ouvindo também numa aba do navegador: é assim que o widget da tela inicial (feito no app do Claude)
+  o chama. Só vale para quem já aceitou ser ouvido, e um link numa página da internet não consegue ligar o microfone.
 - Nenhum link executa comando: só a fala ou o texto da pessoa.
 
 ### Mensagens

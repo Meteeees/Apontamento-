@@ -188,7 +188,7 @@ function duracaoDita(f) {
 function periodo(f, hoje) {
   const h = deIso(hoje), mes = (a, m) => { const i = new Date(a, m, 1, 12), z = new Date(a, m + 1, 0, 12); return { de: iso(i), ate: iso(z), ym: iso(i).slice(0, 7) }; }, seg = soma(hoje, -((h.getDay() + 6) % 7)); let m;
   if (f.tira(/\bsemana passada\b/)) return { de: soma(seg, -7), ate: soma(seg, -1), n: 'na semana passada' };
-  if (f.tira(/\b(?:n?(?:esta|essa)|n?a) semana\b/)) return { de: seg, ate: soma(seg, 6), n: 'nesta semana' };
+  if (f.tira(/\b(?:[nd]?(?:esta|essa)|[nd]?a) semana\b/)) return { de: seg, ate: soma(seg, 6), n: 'nesta semana' };
   if (f.tira(/\b(?:n?o )?mes passado\b/)) return { ...mes(h.getFullYear(), h.getMonth() - 1), n: 'no mês passado' };
   if ((m = f.tira(/\b(?:n?os )?ultimos (\d{1,3}) dias\b/))) return { de: soma(hoje, 1 - +m[1]), ate: hoje, n: `nos últimos ${m[1]} dias` };
   if ((m = f.tira(new RegExp(`\\b(?:em |no mes de |de )(${RE_MES})\\b`)))) { const k = MESES.indexOf(m[1]); return { ...mes(h.getFullYear() - (k > h.getMonth() ? 1 : 0), k), n: `em ${['janeiro', 'fevereiro', 'março'][k] || MESES[k]}` }; }
@@ -329,7 +329,8 @@ const TELAS = [
 /** Perguntas: devolve o que calcular; quem calcula é o voz-acoes.js. */
 function pergunta(f, c) {
   const n = f.n;
-  if (!/\bquant[oa]s?\b/.test(n) && !(/^(?:(?:os|as|meus|minhas) )*(?:gastos|despesas|receitas|saldo|contas|tarefas|pendencias|agenda)\b/.test(n) && !/\d/.test(n)) && !/^(?:e )?(?:me (?:diz|diga|fala|fale|mostra|mostre) )?(?:qual|quais|o que|que horas|como (?:esta|ta|estao|tao|vai|vou|anda)|falta|faltam|tem|tenho|quando|cade|sera)\b/.test(n) && !/\?$/.test(n)) return null;
+  if (/^(?:(?:pode|poderia|consegue|da pra|por favor) )*(?:coloc|bot[ae]|anot|registr|adicion|lanc[ae]|marc|comec[ae]|inici|abr[ae]|me lembr)/.test(n) && !/\bquant[oa]s?\b/.test(n)) return null;
+  if (!/\bquant[oa]s?\b/.test(n) && !(/^(?:(?:os|as|meus|minhas) )*(?:gastos|despesas|receitas|saldo|contas|tarefas|pendencias|agenda)\b/.test(n) && !/\d/.test(n)) && !/^(?:e )?(?:me (?:diz|diga|fala|fale|mostra|mostre) )?(?:qual|quais|o que|que horas|como (?:esta|ta|estao|tao|vai|vou|anda)|falta|faltam|tem|tenho|quando|cade|onde|sera)\b/.test(n) && !/\?$/.test(n)) return null;
   const p = (q, x) => ({ a: 'pergunta', q, ...x });
   if (/\bfatura\b/.test(n)) return p('fatura');
   if (/\b(?:horas?|minutos|tempo)\b/.test(n) && !/\bque horas\b|\bfalta/.test(n)) { const g = new Frase(f.o), per = periodo(g, c.hoje); g.tira(/\bquant[oa]s?\b/); g.tira(/\b(?:horas?|minutos|tempo)\b/); const m = melhor(g.resto(), c.materias, 0.5); if (m) return p('estudo', { per, mat: m.id }); }
@@ -337,13 +338,17 @@ function pergunta(f, c) {
   if (/\bsaldo\b|\bna(?:s)? conta(?:s)?\b(?!.*\bpagar\b)|\btenho (?:de|em) dinheiro\b|\bdinheiro (?:eu )?(?:tenho|tem)\b|\bno banco\b/.test(n)) return p('saldo');
   if (/\b(?:guard\w+|poup\w+|juntei|juntad\w+|metas?)\b/.test(n) || (/\bquanto\b.*\b(?:tenho|tem|falta)\b/.test(n) && melhor(n.replace(/\b(?:quanto|tenho|tem|falta|ja|eu)\b/g, ' '), c.metas, 0.5))) return p('guardado', { meta: melhor(n.replace(/\b(?:quanto|tenho|tem|falta|guard\w+|ja|eu)\b/g, ' '), c.metas, 0.5)?.id || null });
   if (/\b(?:gast\w+|despesas?|comprei)\b/.test(n) || (/\bpaguei\b/.test(n) && /\bquanto\b/.test(n))) {
-    const per = periodo(f, c.hoje); f.tira(/\bquant[oa]s?\b/); f.tira(/\b(?:gast\w+|despesas?|comprei|paguei)\b/); f.tira(/\b(?:reais|dinheiro)\b/); f.tira(/\b(?:foi|foram|sao|estao|tive)\b/); f.tira(/^\W*(?:qual|quais)\b(?: (?:foi|foram|sao|meus?|os|o))*/);
+    const per = periodo(f, c.hoje); if (f.tira(/^\W*onde\b/)) f.tira(/\bmais\b/); f.tira(/\bquant[oa]s?\b/); f.tira(/\b(?:gast\w+|despesas?|comprei|paguei)\b/); f.tira(/\b(?:reais|dinheiro)\b/); f.tira(/\b(?:foi|foram|sao|estao|tive)\b/); f.tira(/^\W*(?:qual|quais)\b(?: (?:foi|foram|sao|meus?|os|o))*/);
     const d = f.resto(); return p('gasto', { t: 'd', per, d, cat: d ? acharCat(d, 'd', c) : null });
   }
   if (/\b(?:recebi|ganhei|entrou|entra|vou receber|receitas)\b/.test(n)) return p('gasto', { t: 'r', per: periodo(f, c.hoje), d: '', cat: null });
   if (/\b(?:pagar|vence\w*|contas?)\b/.test(n)) return p('contas');
   if (/\b(?:prova|concurso)\b/.test(n)) return p('prova');
   if (/\b(?:corrente|sequencia|ofensiva|dias seguidos)\b/.test(n)) return p('corrente');
+  if (/\b(?:trein\w+|malh\w+|academia|musculacao)\b/.test(n)) {
+    if (/\bquanto (?:e|custa|fica|sai|ta|esta)\b/.test(n)) return p('contas');
+    if (/\b(?:quant[oa]s?|ultim[oa]|quando|sera|ja|cade|fui|foi|treinei|malhei)\b/.test(n)) return p('treino', { per: periodo(f, c.hoje) });
+  }
   if (/\bagua\b|\bbebi\b/.test(n)) return p('agua');
   if (/\b(?:calorias?|proteinas?|comi|dieta)\b/.test(n)) return p('dieta');
   if (/\b(?:peso|pesando|pesei)\b/.test(n)) return p('peso');
@@ -356,6 +361,8 @@ function pergunta(f, c) {
   return null;
 }
 
+const INTERROGA = /^(?:e |mas |ai )?(?:quant[oa]s?|qual|quais|o que|que horas|por ?que|onde|cade|sera|quando|como (?:esta|ta|estao|tao|vai|vou|anda|foi|fui|estou|to))\b/;
+const PASSADO = /^(?:(?:eu|ja|hoje|ontem|nao) )*[a-z]+(?:ei|i|iu|iz)\b/;
 /** Uma ordem só. Devolve uma ação, uma lista (vários gastos) ou null. */
 function uma(o, c) {
   const f = new Frase(o), n = f.n.replace(/[.!]+$/, ''); let m;
@@ -389,6 +396,7 @@ function uma(o, c) {
   }
   const q = pergunta(new Frase(o.replace(/[.!]+$/, '')), c);
   if (q) return q;
+  if (INTERROGA.test(n) || (/\?$/.test(n) && PASSADO.test(n))) return null; // pergunta que o app não sabe responder nunca vira registro
   // criar hábito, meta ou bloco e apagar lançamento antigo pedem a tela
   if (/^(?:(?:cri(?:a|ar|e)|adicion(?:a|ar|e)|coloc(?:a|ar)|faz(?:er)?|quero) )?(?:(?:um|uma|o|a|mais) )?(?:nov[oa] )?(habito|meta|bloco|conta|cartao|limite|categoria)\b/.test(n) && /^(?:cri|adicion|coloc|faz|quero|nov)/.test(n) && !/\d|\bcategoria\b.*\d/.test(n)) return { a: 'abrir', ...{ habito: { ir: '#/rotina/habitos', n: 'Hábitos' }, bloco: { ir: '#/rotina/semana', n: 'Semana' } }[/habito|bloco/.exec(n)?.[0]] || { ir: '#/financas/planejar', n: 'Planejar' }, criar: true };
   if (/^(?:apag|delet|remov|exclu)\w* /.test(n)) return { a: 'abrir', ir: '#/financas/extrato', n: 'Extrato', apagar: true };

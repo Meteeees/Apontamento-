@@ -1,6 +1,6 @@
 /* Service worker do Opa Forja: abre sem internet (ouvir precisa dela; escrever, não). Guarda a própria cópia dos módulos do Forja.
    Só apaga caches que começam com "opa-". Troque VERSAO junto com a do ../forja/sw.js, a cada publicação. */
-const VERSAO = 'opa-2026-12-22b', F = '../forja/';
+const VERSAO = 'opa-2026-12-22c', F = '../forja/';
 const ARQUIVOS = [
   './', 'index.html', 'opa.js', 'manifest.webmanifest', 'icones/icone.svg', 'icones/icone-192.png', 'icones/icone-512.png', 'icones/icone-mascara-512.png',
   F + 'css/voz.css', F + 'fontes/archivo-latin.woff2',

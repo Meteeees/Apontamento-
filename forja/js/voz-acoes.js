@@ -406,6 +406,13 @@ const PERGUNTAS = {
     return d > 0 ? info('bandeira', `${d === 1 ? 'Falta 1 dia' : `Faltam ${d} dias`} para a prova`, junta(p.nome, deIso(p.data).toLocaleDateString('pt-BR'))) : d === 0 ? info('bandeira', 'A prova é hoje', p.nome) : info('bandeira', d == null ? 'A data da prova ainda não saiu' : 'A prova já passou', junta(p.nome, d == null && p.previsao && `previsão: ${p.previsao}`));
   },
   corrente() { const c = K.correnteDias(); return info('fogo', c.n ? `${vezes(c.n, 'dia', 'dias')} na corrente` : 'A corrente está zerada', junta(c.melhor > c.n && `recorde: ${vezes(c.melhor, 'dia', 'dias')}`, c.risco && 'hoje não dá para falhar')); },
+  treino({ per }) {
+    const hj = iso(), h = R.habitos.find(x => x.auto === 'treino' && !x.arq), foi = d => K.treinosDe(d).length > 0 || (!!h && K.valorHab(h, d) > 0), dias = [], um = per.de === per.ate;
+    for (let d = per.ate < hj ? per.ate : hj; d >= per.de; d = somaDias(d, -1)) if (foi(d)) dias.push(d);
+    let u = hj, i = 0; while (i++ < 400 && !foi(u)) u = somaDias(u, -1);
+    const n = dias.length, t = um ? (n ? `Treino feito ${per.n}` : per.de === hj ? 'Ainda não treinou hoje' : `Nada de treino ${per.n}`) : n ? `${vezes(n, 'dia', 'dias')} de treino ${per.n}` : `Nenhum treino ${per.n}`;
+    return info('treino', t, foi(u) && !(um && n) ? `último: ${quando(u)}` : '', { l: dias.slice(0, 7).map(d => [K.treinosDe(d).map(x => x.nome).filter(Boolean).join(', ') || h?.nome || 'Treino', quando(d)]), fala: um || !n ? undefined : `Você treinou ${vezes(n, 'dia', 'dias')} ${per.n}`, ...(S.perfil ? { ir: '#/progresso', irN: 'Ver o progresso' } : { ir: '#/rotina/habitos', irN: 'Ver os hábitos' }) });
+  },
   agua() { const v = diaDe().agua || 0, m = metasDieta().agua; return info('agua', `${litros(v)} de água hoje`, v >= m ? 'Meta batida.' : `faltam ${litros(m - v)} para a meta`, { cor: '#3fa9f5' }); },
   dieta() { const t = C.totais(diaDe()), m = metasDieta(); return info('garfo', `${Math.round(t.k)} kcal hoje`, S.perfil ? junta(`meta: ${m.kcal} kcal`, `${Math.round(t.p)} de ${m.prot} g de proteína`) : `${Math.round(t.p)} g de proteína`, { ir: '#/dieta', irN: 'Ver a dieta', fala: `${Math.round(t.k)} calorias e ${Math.round(t.p)} gramas de proteína hoje` }); },
   peso() { const d = Object.values(S.dias).filter(x => x.peso > 0).sort((a, b) => a.id < b.id ? 1 : -1)[0]; return d ? info('balanca', `${fmtN(d.peso, 2)} kg`, junta(quando(d.id), `tendência: ${fmtN(tend().at(-1).t, 1)} kg`)) : info('balanca', 'Nenhum peso registrado', 'Diga "meu peso é" e o número.'); },

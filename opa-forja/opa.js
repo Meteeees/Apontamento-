@@ -13,6 +13,9 @@ import { ico } from '../forja/js/ui.js';
 
 const el = document.getElementById('opa'), FORJA = '../forja/';
 const instalado = matchMedia('(display-mode: standalone)').matches;
+/** O widget da tela inicial chama com #ouvir: se o toque cair numa aba, e não no ícone instalado, também abre ouvindo. Um link numa página da internet não consegue isso. */
+const chamado = () => { const s = location.hash === '#ouvir' && !/^https?:/.test(document.referrer); if (location.hash) history.replaceState(null, '', location.pathname); return s; };
+const veio = chamado();
 let painel = null, bip = null, saiu = 0, mexeu = false;
 
 /** Relê o banco inteiro: o Forja (ou outro aparelho) pode ter gravado enquanto este ficou parado. */
@@ -28,7 +31,7 @@ ligarTela({ ocupada: () => !!painel?.trabalhando(), mudou: reler });
 /** O que aparece antes da primeira frase. */
 function inicio() {
   const vazio = !S.perfil && !temRotina() && !temFinancas();
-  const abre = vazio ? `<article class="vz-k"><b>Comece pelo Forja</b><p class="mut">O Opa Forja usa os dados dele. Abra o Forja neste aparelho e deixe suas contas e hábitos prontos.</p><a class="btn p" href="${FORJA}" target="_blank" rel="noopener">Abrir o Forja</a></article>` : '';
+  const abre = vazio ? `<article class="vz-k"><b>Comece pelo Forja</b><p class="mut">O Opa Forja usa os dados dele. ${instalado ? 'Abra o Forja neste aparelho e deixe suas contas e hábitos prontos.' : 'Se o seu Forja já tem dados e aqui aparece vazio, eles estão em outro navegador, como o Chrome: abra por lá.'}</p><a class="btn p" href="${FORJA}" target="_blank" rel="noopener">Abrir o Forja</a></article>` : '';
   if (instalado) return abre;
   return `${abre}<article class="vz-k"><b>Coloque o Opa Forja na tela inicial</b><p class="mut">Pelo ícone, ele abre já ouvindo. Também dá para chamar: “Ok Google, abrir Opa Forja”.</p>${bip ? `<button type="button" class="btn p" data-opa="instalar">${ico('baixar')} Instalar</button>` : '<p class="mut">No Chrome, toque nos três pontinhos, em “Adicionar à tela inicial” e em “Instalar”. Se não aparecer, escolha antes abrir no Chrome.</p>'}</article>`;
 }
@@ -51,6 +54,8 @@ document.addEventListener('visibilitychange', async () => {
   if (instalado) painel.ouvir();
 });
 
+addEventListener('hashchange', () => { if (chamado()) painel?.ouvir(); }); // já estava aberto quando o widget chamou
+
 (async () => {
   try {
     await iniciar(); // antes de tudo: dali em diante cada gravação já é anotada
@@ -60,7 +65,7 @@ document.addEventListener('visibilitychange', async () => {
     return;
   }
   painel = painelVoz(el, {
-    ja: instalado, atraso: 700, inicio, fora: true, link: h => FORJA + h,
+    ja: instalado || veio, atraso: 700, inicio, fora: true, link: h => FORJA + h,
     topo: `<h1><img src="icones/icone.svg" alt=""> Opa Forja</h1><a class="ib s" href="${FORJA}" target="_blank" rel="noopener" aria-label="Abrir o Forja">${ico('hoje')}</a>`
   });
   sincronizar({ todas: true });
