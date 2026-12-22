@@ -87,8 +87,8 @@ nele um código de oito letras que o outro mostra e que vale por 15 minutos.
   horários e quantos aparelhos são, mas não o conteúdo.
 - Mensagens na hora certa: o serviço guarda o endereço de notificação do aparelho e os horários. Não recebe a frase nem o
   motivo dela: quem escolhe a mensagem é o próprio aparelho.
-- O vídeo é processado no próprio aparelho. O app bloqueia qualquer envio de dados para fora
-  (inclusive a telemetria da biblioteca de visão).
+- O vídeo é processado no próprio aparelho. O app só consegue falar com o próprio site e com o serviço das mensagens e da
+  sincronia; qualquer outro envio é bloqueado (inclusive a telemetria da biblioteca de visão).
 
 ## Para quem mexe no código
 
@@ -103,7 +103,10 @@ nele um código de oito letras que o outro mostra e que vale por 15 minutos.
 
 Funções do Netlify para as mensagens na hora certa e para a sincronia. Sem ele o resto do app funciona igual, e essas duas opções não aparecem.
 
-1. Criar um projeto no Netlify com a pasta `forja/servidor` e publicar.
+No ar em https://forja-servico.netlify.app. Para montar outro:
+
+1. Criar um projeto no Netlify com a pasta `forja/servidor` e publicar. Projeto novo pode nascer fechado para quem não é da
+   equipe: a produção precisa ficar aberta, porque quem chama é o app.
 2. Pôr o endereço em `SERVIDOR`, no `js/servico.js`, e liberar o mesmo endereço em `connect-src`, no `index.html`.
 3. Trocar as versões e publicar o app.
 
