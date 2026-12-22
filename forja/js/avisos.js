@@ -122,8 +122,8 @@ export async function responder(r, id) {
 const dados = toque => { const hj = iso(), d = deIso(hj); return { hoje: hj, min: K.agoraMin(), cfg: R.cfg, agenda: { dias: { [hj]: diaDaAgenda(hj), [iso(new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1))]: diaDaAgenda(somaDias(hj, 1)) } }, ctx: situacao(), foco: R.foco, dia: R.dias[hj], vistas: msg.vistas, toque }; };
 /** Uma frase para agora, sem aviso no celular (cartão do dia e tela cheia). */
 export function fraseDeAgora({ rnd, vistas = msg.vistas } = {}) {
-  const e = dados(), cfg = R.cfg.msg;
-  return M.escolher(M.momento({ ...e, cfg }), { vistas, cfg, rnd });
+  const e = dados(), cfg = R.cfg.msg, firme = S.ativo || (e.foco?.seg && !e.foco.pausado && e.foco.fase !== 'pausa'); // com o contador ou o treino correndo, nada de cobrança
+  return M.escolher(M.momento({ ...e, cfg }), { vistas, cfg, rnd, ...(firme && { grupos: { firme: 1 } }) });
 }
 /** A mesma frase durante a hora inteira, para o cartão não ficar trocando. */
 export const fraseDaHora = () => fraseDeAgora({ rnd: sorteio(`${iso()}|${Math.floor(K.agoraMin() / 60)}`), vistas: [] });

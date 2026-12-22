@@ -6,7 +6,7 @@ import * as K from './rotina-calc.js';
 import { copiaDia, gravarDia } from './telas-rotina.js';
 import { avisar } from './avisos.js';
 import { uid } from './estado.js';
-import { agora, meu } from './sincronia.js';
+import { sinc, agora, meu, sincronizar } from './sincronia.js';
 
 const { hm, durTxt } = K;
 export const TIPOS = [['questoes', 'Questões', 'lapis'], ['teoria', 'Teoria', 'livro'], ['revisao', 'Revisão', 'trocar'], ['simulado', 'Simulado', 'tempo'], ['redacao', 'Redação', 'redacao']];
@@ -18,7 +18,8 @@ const ICONES_M = ['letras', 'calculadora', 'monitor', 'justica', 'livro', 'capel
  * R.foco = { id (vira o id da sessão), desde, modo, mat, tipo, bloco, alvo (min), feitos (ms de foco já fechados), seg: { ini, acum }, pausado, fase, ciclos, avisou,
  *   ap: aparelho em que a pessoa mexeu por último, apos: id do contador anterior }
  * O tempo sai da hora do relógio, então continua certo com o app fechado, com a tela apagada ou visto de outro aparelho.
- * Só o aparelho "ap" toca e grava as trocas de fase. Os outros calculam a mesma coisa e mostram.
+ * Só o aparelho "ap" toca e grava as trocas de fase. Os outros calculam a mesma coisa e mostram; se o "ap" não der sinal
+ * (tela apagada, app fechado), toca o que estiver aberto.
  */
 const naFase = (f, t = agora()) => f.seg.acum + (f.pausado ? 0 : Math.max(0, t - f.seg.ini));
 /** O contador como ele está agora: passa as fases do pomodoro que já terminaram. */
@@ -53,17 +54,40 @@ function alerta(t, d) {
   if (document.hidden) avisar(t, d, './#/rotina/foco', 'foco');
 }
 
-let relogio = null, aoMudar = null, falei = '';
+let relogio = null, aoMudar = null, falei = '', batida = 0, vendo = false;
+/** O que já terminou e ainda não foi gravado: { n (como o contador fica), k (para avisar uma vez só), t, d }, ou null. */
+function vencido(f) {
+  if (!f || f.pausado) return null;
+  const n = focoAgora(f), bateu = f.modo !== 'pomo' && !!f.alvo && !f.avisou && tempoFoco(f) >= f.alvo * 6e4;
+  if (n === f && !bateu) return null;
+  const [t, d] = bateu ? ['Você bateu o tempo deste bloco.', 'Dá para terminar ou continuar.'] : n.fase === 'pausa' ? ['Fim do bloco de foco. Hora da pausa.', `${R.cfg.pausa} min para levantar e beber água.`] : ['A pausa acabou. Vamos voltar?', 'Toque para continuar o foco.'];
+  return { n: bateu ? { ...f, avisou: true } : n, k: `${f.id}${n.ciclos}${n.fase}${bateu}`, t, d };
+}
 /** Fecha as fases que terminaram (inclusive com o app fechado) e avisa. */
 async function conferir() {
-  const f = R.foco;
-  if (!f || f.pausado) return;
-  const n = focoAgora(f), dono = meu(f), bateu = f.modo !== 'pomo' && f.alvo && !f.avisou && tempoFoco(f) >= f.alvo * 6e4;
-  if (n === f && !bateu) return;
-  const [t, d] = bateu ? ['Você bateu o tempo deste bloco.', 'Dá para terminar ou continuar.'] : n.fase === 'pausa' ? ['Fim do bloco de foco. Hora da pausa.', `${R.cfg.pausa} min para levantar e beber água.`] : ['A pausa acabou. Vamos voltar?', 'Toque para continuar o foco.'];
-  if (dono) { await salvarFoco(bateu ? { ...f, avisou: true } : n, { leve: true }); alerta(t, d); }
-  else { const k = `${f.id}${n.ciclos}${n.fase}${bateu}`; if (falei === k) return; falei = k; if (!document.hidden) toast(t, 4200); } // quem toca é o outro aparelho
+  const parou = Date.now() - batida > 5000; batida = Date.now();
+  let v = vencido(R.foco);
+  if (!v || vendo) return;
+  if (parou && sinc.ligada) { // o app estava fechado ou congelado: antes de avisar, vê se a pessoa já cuidou disso em outro aparelho
+    vendo = true;
+    await Promise.race([sincronizar(), new Promise(ok => setTimeout(ok, 3000))]).catch(() => {});
+    vendo = false; batida = Date.now();
+    if (sinc.espera || !(v = vencido(R.foco))) return;
+  }
+  if (meu(R.foco)) { await salvarFoco(v.n, { leve: true }); alerta(v.t, v.d); }
+  else {
+    if (falei === v.k) return;
+    falei = v.k;
+    if (!document.hidden) toast(v.t, 4200);
+    ninguemTocou(v.k);
+  }
   aoMudar?.();
+}
+/** Quem toca é o aparelho dono do contador. Se em alguns segundos ele não contar que tocou, a tela dele deve estar apagada: toca este. */
+function ninguemTocou(k) {
+  const falta = () => { const v = R.foco && !meu(R.foco) && vencido(R.foco); return v?.k === k ? v : null; };
+  for (const ms of [2000, 5000]) setTimeout(() => { if (falta()) sincronizar(); }, ms);
+  setTimeout(async () => { const v = falta(); if (!v) return; await salvarFoco(v.n, { leve: true }); alerta(v.t, v.d); aoMudar?.(); }, 7000);
 }
 /** Tempo de foco até agora, para mostrar em outras telas. */
 export const relogioFoco = () => fmtRelogio(tempoFoco(R.foco) / 1000);
@@ -151,7 +175,7 @@ export function telaFoco(main) {
         <div class="fc-r" id="fcR">${anelG(0, cor)}<div><small>${esc(m?.n || 'Estudo')}</small><b id="fcT">0:00</b><small id="fcS"></small></div></div>
         <p class="centro mut">${tipoN(f.tipo)}${b ? ` · bloco das ${b.ini != null ? hm(b.ini) : 'qualquer hora'}` : ''}${f.modo === 'pomo' ? ` · ${f.ciclos} ${f.ciclos === 1 ? 'ciclo' : 'ciclos'}` : ''}</p>
         <div class="lin2"><button class="btn s" data-a="pausar">${ico(f.pausado ? 'play' : 'pausa')} ${f.pausado ? 'Continuar' : 'Pausar'}</button><button class="btn p" data-a="terminar">${ico('check')} Terminar</button></div>
-        ${meu(f) ? '' : `<p class="centro mut peq">Quem avisa o fim é o outro aparelho. Se mexer aqui, passa a ser este.</p>`}
+        ${meu(f) ? '' : `<p class="centro mut peq">O aviso do fim toca no outro aparelho. Se a tela dele estiver apagada, toca neste.</p>`}
         ${f.fase === 'pausa' ? `<button class="btn s" data-a="pular">${ico('play')} Voltar ao foco agora</button>` : ''}
         <button class="btn perigo-s" data-a="descartar">Descartar</button>
         <div class="card dica">${ico('semcelular')}<p>Deixe o celular longe ou virado para baixo. O tempo continua contando com a tela apagada.</p></div></div>`;

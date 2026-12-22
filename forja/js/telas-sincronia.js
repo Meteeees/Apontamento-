@@ -42,7 +42,7 @@ export function telaSincronia(main) {
           ${l.map(x => `<div class="item">${ico(icone(x.nome))}<span class="item-t"><b>${esc(x.nome)}</b><small>mandou algo ${ha(x.em)}</small></span></div>`).join('')}
           ${l.length ? '' : '<p class="mut peq">Só este, por enquanto.</p>'}
           <button class="btn ${l.length ? 's' : 'p'} mt" data-a="juntar">${ico('mais')} Juntar outro aparelho</button></div>
-        <div class="card dica">${ico('info')}<p>O cronômetro e o treino em andamento aparecem em todos. Quem toca o aviso é o aparelho em que você mexeu por último. As notificações são de cada um: ligue onde quiser receber.</p></div>
+        <div class="card dica">${ico('info')}<p>O cronômetro e o treino em andamento aparecem em todos. O aviso toca no aparelho em que você mexeu por último; se a tela dele estiver apagada, toca no que estiver aberto. As notificações são de cada um: ligue onde quiser receber.</p></div>
         <details class="mais-op"><summary>Parar de sincronizar</summary>
           <button class="btn s" data-a="sair">Sair neste aparelho</button><p class="mut peq">Os dados continuam aqui e nos outros. Eles só param de conversar.</p>
           <button class="btn perigo-s" data-a="encerrar">${ico('lixo')} Encerrar em todos e apagar do serviço</button><p class="mut peq">Cada aparelho fica com a cópia que já tem.</p></details></div>`;
