@@ -46,9 +46,13 @@ const E = {
 const materia = obj({ id, n: tx(60), cor, ic, peso: nu });
 const prova = obj({ nome: tx(80), data: dt, previsao: tx(80), nota: tx(500) });
 const cenario = obj({ id, n: tx(60), t: um('d', 'r'), v: nu, de: mes, ate: mes, on: sn, nota: tx(300) });
-const cfgR = obj({ inicio: dt, tolerancia: nu, sonoMeta: nu, modoSemana: mapa(MODOS), prova, foco: nu, pausa: nu, modoFoco: um('livre', 'pomo'), telaLigada: sn, som: sn, avisos: sn, antes: nu });
+const inteiro = (a, b) => v => Number.isInteger(v) && v >= a && v <= b ? v : undefined, minuto = inteiro(0, 1439);
+const msg = obj({ on: sn, visto: sn, norte: tx(80), acordar: sn, dormir: sn, cobra: sn, n: inteiro(0, 12), horas: lista(minuto), de: minuto, ate: minuto, sem: lista(um('rumo', 'foco', 'tempo', 'regra', 'estudo', 'treino', 'dinheiro')), minhas: lista(v => { const m = obj({ id, t: tx(60), d: tx(140) })(v); return m?.id && m.t ? m : undefined; }), ocultas: lista(id) });
+const cfgR = obj({ msg, inicio: dt, tolerancia: nu, sonoMeta: nu, modoSemana: mapa(MODOS), prova, foco: nu, pausa: nu, modoFoco: um('livre', 'pomo'), telaLigada: sn, som: sn, avisos: sn, antes: nu });
 const KV = {
   r_cfg: cfgR, r_materias: lista(m => { const x = materia(m); return x?.id && x.n ? x : undefined; }), r_foco: () => undefined,
+  // o que o service worker usa é refeito pelo app; das mensagens ficam só as respostas e as já vistas
+  r_msg: () => undefined, r_msgc: () => undefined, r_msgd: () => undefined, r_msgn: () => undefined, r_msgp: () => undefined, r_msgu: () => undefined, r_msgv: lista(id), r_msgr: v => Object.fromEntries(Object.entries(v && typeof v === 'object' ? v : {}).filter(([t]) => /^\d{13}$/.test(t)).map(([t, x]) => [t, obj({ r: um(0, 1), m: y => id(y) ?? '' })(x)]).filter(([, x]) => x?.r != null)),
   f_cfg: obj({ oculto: sn, contaPadrao: id, limTotal: nu, usarMedia: sn }), f_cenarios: lista(c => { const x = cenario(c); return x?.id && x.de && x.v ? x : undefined; })
 };
 /** O que cada item precisa ter para não quebrar as telas. */

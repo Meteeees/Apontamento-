@@ -1,42 +1,9 @@
-/*
- * Lembretes: avisos do próprio app (só enquanto ele está aberto) e envio dos blocos para a agenda do celular,
- * que é quem toca o alarme com o app fechado.
- */
+/* Envio dos blocos para a agenda do celular: arquivo .ics com tudo e um link do Google Agenda para cada bloco. */
 import { iso, somaDias, deIso } from './calc.js';
-import { esc, ico, folha, toast, bolha, temFolha } from './ui.js';
-import { R, salvarCfg } from './rotina-estado.js';
-import { blocosDoDia, blocoFeito, agoraMin, passivo, corBloco, iconeBloco, hm, diasTxt, dow } from './rotina-calc.js';
+import { esc, ico, folha, toast, bolha } from './ui.js';
+import { R } from './rotina-estado.js';
+import { passivo, corBloco, iconeBloco, hm, diasTxt, dow } from './rotina-calc.js';
 
-// ---------------- avisos do app ----------------
-export const podeAvisar = () => 'Notification' in window && Notification.permission === 'granted';
-/** Notificação do sistema (no Android só funciona pelo service worker). */
-export async function avisar(titulo, corpo, url = './#/rotina', tag = 'forja') {
-  if (!podeAvisar()) return false;
-  try { const r = await navigator.serviceWorker.ready; await r.showNotification(titulo, { body: corpo, tag, icon: 'icones/icone-192.png', badge: 'icones/icone-192.png', data: { url }, vibrate: [180, 80, 180] }); return true; } catch (e) { return false; }
-}
-export async function ligarAvisos(liga) {
-  if (liga && 'Notification' in window && Notification.permission === 'default') await Notification.requestPermission().catch(() => {});
-  if (liga && !podeAvisar()) { toast('As notificações estão bloqueadas para este app no celular.', 4000); liga = false; }
-  await salvarCfg({ avisos: liga });
-  return liga;
-}
-const jaFoi = new Set();
-export function armarAvisos() {
-  setInterval(() => {
-    if (!R.cfg.avisos) return;
-    const hj = iso(), min = agoraMin();
-    for (const b of blocosDoDia(hj)) {
-      const k = `${hj}|${b.id}|${b.ini}`;
-      if (b.ini == null || passivo(b) || jaFoi.has(k) || min < b.ini - R.cfg.antes || min > b.ini) continue;
-      jaFoi.add(k);
-      if (blocoFeito(b, hj)) continue;
-      const falta = b.ini - min, t = falta > 0 ? `${b.t} em ${falta} min` : `Hora de: ${b.t}`;
-      if (document.hidden) avisar(t, `${hm(b.ini)}${b.nota ? ' · ' + b.nota : ''}`, './#/rotina', 'bloco'); else if (!temFolha()) { toast(t, 5000); navigator.vibrate?.(120); }
-    }
-  }, 15000);
-}
-
-// ---------------- agenda ----------------
 const BY = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
 const carimbo = (data, min) => { const d = min >= 1440 ? somaDias(data, 1) : data, m = min % 1440; return `${d.replace(/-/g, '')}T${String(Math.floor(m / 60)).padStart(2, '0')}${String(m % 60).padStart(2, '0')}00`; };
 /** Blocos que viram evento: com horário, do dia normal, a partir de hoje e que não são só ocupação (trabalho). */

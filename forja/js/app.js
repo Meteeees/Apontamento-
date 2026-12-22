@@ -1,24 +1,27 @@
 /* Forja: abertura, as três áreas (Treino, Rotina e Finanças), rotas, tela Hoje do treino, perfil/ajustes e boas-vindas. */
 import * as DB from './db.js';
-import { S, carregar, salvarPerfil, diaDe, salvarDia, idx, tend, PERFIL_PADRAO } from './estado.js';
+import { S, carregar, lerTreino, gravandoAtivo, salvarPerfil, diaDe, salvarDia, idx, tend, PERFIL_PADRAO } from './estado.js';
 import { EX, MUSCULOS, PROGRAMAS, DIAS, EQUIP } from './exercicios.js';
 import * as C from './calc.js';
-import { $, esc, ico, toast, toastAcao, ir, anel, barra, mapaCorpo, corRec, fmtKg, fmtData, fmtDur, temFolha, fecharFolhas } from './ui.js';
+import { $, esc, ico, toast, toastAcao, ir, anel, barra, mapaCorpo, corRec, fmtKg, fmtData, fmtDur, temFolha, fecharFolhas, aoAtualizar, refazerTela } from './ui.js';
 import * as T from './telas-treino.js';
 import * as D from './telas-dieta.js';
 import * as IA from './telas-ia.js';
-import { R, carregarRotina, esquecer } from './rotina-estado.js';
-import { carregarFinancas, esquecerF } from './fin-estado.js';
+import { R, carregarRotina, lerRotina, esquecer } from './rotina-estado.js';
+import { carregarFinancas, lerFinancas, esquecerF } from './fin-estado.js';
 import { contasDoMes, faturasAPagar, ymHoje } from './fin-calc.js';
 import { telaRotina } from './telas-rotina.js';
 import { telaHabitos, telaHabito } from './telas-habitos.js';
 import { telaSemana } from './telas-semana.js';
-import { telaFoco, retomarFoco } from './telas-foco.js';
+import { telaFoco, retomarFoco, focoTrocado } from './telas-foco.js';
 import { telaEvolucao, telaAjustesRotina } from './telas-evolucao.js';
 import { telaFinancas, telaExtrato, telaConta, abrirLancar } from './telas-financas.js';
 import { telaPlanejar, telaAnalise, telaAjustesFin } from './telas-fin-plano.js';
 import { telaDados, telaPlano } from './dados.js';
-import { armarAvisos } from './agenda.js';
+import { armarAvisos, atualizarAvisos, carregarMensagens, lerMensagens } from './avisos.js';
+import { telaMensagem, telaMensagens } from './telas-mensagens.js';
+import { telaSincronia, linkSinc } from './telas-sincronia.js';
+import { agora, iniciar, ligarTela, sincronizar, sinc } from './sincronia.js';
 
 const main = $('#main');
 let limpar = null;
@@ -56,6 +59,8 @@ const ROTAS = [
   [/^#\/rotina\/foco$/, () => telaFoco(main), 'rotina'],
   [/^#\/rotina\/evolucao$/, () => telaEvolucao(main), 'rotina'],
   [/^#\/rotina\/ajustes$/, () => telaAjustesRotina(main), 'rotina'],
+  [/^#\/rotina\/mensagens$/, () => telaMensagens(main), 'rotina'],
+  [/^#\/rotina\/msg$/, () => telaMensagem(main), 'rotina'],
   [/^#\/financas$/, () => telaFinancas(main), 'financas'],
   [/^#\/financas\/extrato$/, () => telaExtrato(main), 'financas'],
   [/^#\/financas\/conta\/([\w-]+)$/, m => telaConta(main, m[1]), 'financas'],
@@ -63,10 +68,11 @@ const ROTAS = [
   [/^#\/financas\/analise$/, () => telaAnalise(main), 'financas'],
   [/^#\/financas\/ajustes$/, () => telaAjustesFin(main), 'financas'],
   [/^#\/dados$/, () => telaDados(main)],
-  [/^#\/plano$/, () => telaPlano(main)]
+  [/^#\/plano$/, () => telaPlano(main)],
+  [/^#\/sincronia$/, () => telaSincronia(main)]
 ];
 /** Aba de baixo que fica acesa em cada endereço. */
-const abaDe = h => h.startsWith('#/treino') || h.startsWith('#/ex') ? 'treino' : h.startsWith('#/ia') ? 'ia' : h.startsWith('#/rotina/h/') ? 'habitos' : h.startsWith('#/financas/conta') ? 'financas' : /^#\/(rotina|financas)\/(?!ajustes)/.test(h) ? h.split('/')[2] : h.split('/')[1];
+const abaDe = h => h.startsWith('#/treino') || h.startsWith('#/ex') ? 'treino' : h.startsWith('#/ia') ? 'ia' : h.startsWith('#/rotina/h/') ? 'habitos' : h.startsWith('#/financas/conta') ? 'financas' : /^#\/(rotina|financas)\/(?!ajustes|mens|msg)/.test(h) ? h.split('/')[2] : h.split('/')[1];
 
 let diaDaTela = '';
 function rota() {
@@ -79,13 +85,13 @@ function rota() {
   try { limpar?.(); } catch (e) { console.warn(e); }
   limpar = null;
   main.onclick = main.onchange = main.oninput = main.onkeydown = main.onpointerdown = main.onpointermove = main.onpointerup = main.onpointercancel = main.oncontextmenu = main.onsubmit = null;
-  esquecer(); esquecerF();
+  esquecer(); esquecerF(); aoAtualizar(null);
   diaDaTela = C.iso();
   const antes = document.body.dataset.area, area = r[2] || antes || 'treino';
   if (area !== antes) { document.body.dataset.area = area; DB.kvSalvar('app_area', area).catch(() => {}); }
   document.body.dataset.menu = abaDe(h); // nome diferente do data-aba das telas: senão um toque no vazio troca a aba delas
-  document.body.classList.toggle('sem-nav', h === '#/boas-vindas' || h === '#/ia/sessao');
-  document.body.classList.toggle('sem-areas', h === '#/ia/sessao');
+  document.body.classList.toggle('sem-nav', h === '#/boas-vindas' || h === '#/ia/sessao' || h === '#/rotina/msg');
+  document.body.classList.toggle('sem-areas', h === '#/ia/sessao' || h === '#/rotina/msg');
   document.body.classList.toggle('areas-soltas', h === '#/treino/ativo');
   window.scrollTo(0, 0);
   try { limpar = r[1](h.match(r[0])) || null; }
@@ -120,6 +126,42 @@ addEventListener('resize', () => {
 // o dia virou com o app aberto em segundo plano: redesenha
 document.addEventListener('visibilitychange', () => { if (!document.hidden && diaDaTela && diaDaTela !== C.iso() && !S.ativo && !temFolha()) rota(); });
 
+// ---------------- sincronia ----------------
+/*
+ * O que chega de outro aparelho só entra na tela quando ninguém está no meio de algo: folha aberta, dedo na tela, lista rolando,
+ * texto sendo escrito ou uma tela que só grava no fim. Enquanto isso, espera; assim nada pula debaixo do dedo.
+ */
+const PRESAS = /^#\/(boas-vindas|ajustes|plano|treino\/gerar|ia\/sessao)(\?|$)/;
+let dedo = false, mexeu = 0, escreveu = 0;
+for (const [ev, v] of [['pointerdown', true], ['pointerup', false], ['pointercancel', false]]) addEventListener(ev, () => { dedo = v; mexeu = Date.now(); }, { capture: true, passive: true });
+addEventListener('scroll', () => { mexeu = Date.now(); }, { capture: true, passive: true });
+for (const ev of ['focusin', 'input', 'keydown']) addEventListener(ev, () => { escreveu = Date.now(); }, { capture: true, passive: true });
+const escrevendo = () => { const a = document.activeElement; return (/^(TEXTAREA|SELECT)$/.test(a?.tagName) || (a?.tagName === 'INPUT' && !/^(checkbox|radio|button)$/.test(a.type))) && Date.now() - escreveu < 12e4; };
+const ocupada = () => temFolha() || dedo || Date.now() - mexeu < 450 || gravandoAtivo() || escrevendo() || PRESAS.test(location.hash);
+
+/** Dados novos no banco (chaves "loja|id"; "*" é tudo): troca a memória de uma vez e redesenha onde a pessoa está. */
+async function chegou(chaves) {
+  const toca = re => chaves.some(k => k === '*' || re.test(k)), foco = R.foco, ativo = S.ativo, tr = toca(/^(kv\|)?(?!kv|[rfs]_|app_)/), ro = toca(/^(kv\|)?r_/), fi = toca(/^(kv\|)?f_/);
+  const ler = [tr && lerTreino, ro && lerRotina, ro && lerMensagens, fi && lerFinancas].filter(Boolean);
+  for (;;) { // se algo for gravado aqui durante a leitura, lê de novo
+    const g = DB.gravacoes, l = await Promise.all(ler.map(f => f()));
+    if (g === DB.gravacoes) { l.forEach(f => f()); break; }
+  }
+  DB.trocaFeita();
+  if (ro) { await focoTrocado(foco); retomarFoco(); atualizarAvisos(); }
+  if (S.ativo !== ativo) T.iniciarDescanso();
+  const area = document.body.dataset.area, aqui = location.hash.split('?')[0], y = scrollY;
+  // a Rotina também mostra treino e contas; o treino aberto só muda se ele mesmo mudou
+  if (aqui === '#/treino/ativo' ? S.ativo !== ativo : chaves[0] === '*' || area === 'rotina' || /^#\/(dados|sincronia)$/.test(aqui) || (area === 'treino' ? tr : fi)) {
+    esquecer(); esquecerF();
+    if (!refazerTela()) rota();
+    scrollTo(0, y);
+  }
+  menus();
+}
+ligarTela({ ocupada, mudou: chegou, pressa: () => !!(R.foco && !R.foco.pausado) || !!S.ativo });
+addEventListener('fj-sinc-fim', () => { toast('A sincronia foi encerrada em outro aparelho. Os seus dados continuam aqui.', 5000); if (location.hash.startsWith('#/sincronia')) rota(); });
+
 // ---------------- Hoje ----------------
 const DICAS = [
   'Progressão é o que faz crescer: tente 1 repetição ou um pouco de carga a mais que da última vez.',
@@ -151,7 +193,7 @@ function telaHoje() {
   let cardTreino;
   if (S.ativo) {
     cardTreino = `<div class="card destaque"><div class="rot">${ico('fogo')} Treino em andamento</div><h2>${esc(S.ativo.nome || 'Treino')}</h2>
-      <p class="mut">Começou ${fmtDur(Date.now() - S.ativo.inicio)} atrás · ${S.ativo.exs.length} exercícios</p>
+      <p class="mut">Começou ${fmtDur(agora() - S.ativo.inicio)} atrás · ${S.ativo.exs.length} exercícios</p>
       <a class="btn p" href="#/treino/ativo">${ico('play')} Continuar treino</a></div>`;
   } else {
     const f = feitoHoje.at(-1);
@@ -285,6 +327,7 @@ function telaBoasVindas() {
       ${camposPerfil(p, false)}
       <button class="btn p" id="bOk">${ico('check')} Começar</button>
       <p class="mut peq centro">Seus dados ficam só neste aparelho.</p></div>
+    ${sinc.tem ? `<a class="card linha-link" href="#/sincronia">${ico('sinc')}<div><b>Já uso o Forja em outro aparelho</b><small>Trazer tudo de lá e manter os dois iguais</small></div>${ico('seta')}</a>` : ''}
   </div>`;
   ligarChips(main);
   $('#bOk').onclick = async () => {
@@ -331,7 +374,7 @@ function telaAjustes() {
       <label class="tog"><input type="checkbox" id="fVoz" ${p.voz ? 'checked' : ''}><span>Correções por voz</span></label>
       <label class="tog"><input type="checkbox" id="fResp" ${p.respiracao ? 'checked' : ''}><span>Guia de respiração por voz (inspira/solta)</span></label></div>
     <button class="btn p" id="bSalvar">${ico('check')} Salvar</button>
-    <a class="card linha-link" href="#/dados">${ico('cofre')}<div><b>Dados e backup</b><small>Guardar uma cópia, restaurar ou apagar</small></div>${ico('seta')}</a>
+    ${linkSinc()}<a class="card linha-link" href="#/dados">${ico('cofre')}<div><b>Dados e backup</b><small>Guardar uma cópia, restaurar ou apagar</small></div>${ico('seta')}</a>
     <div class="card sobre"><h3>Sobre</h3><p class="mut peq">Forja ${esc(window.FORJA_VERSAO || '')}. Detecção de pose: MediaPipe (Google, licença Apache 2.0), roda no aparelho e o vídeo não sai dele. Fonte Archivo (SIL OFL). Valores de alimentos aproximados (TACO/USDA). As orientações não substituem um profissional de educação física ou nutrição.</p></div>
   </div>`;
   ligarChips(main);
@@ -366,7 +409,8 @@ function pedirArmazenamento() { navigator.storage?.persist?.().catch(() => {}); 
 // ---------------- início ----------------
 (async () => {
   try {
-    await Promise.all([carregar(), carregarRotina(), carregarFinancas()]);
+    await iniciar(); // antes de tudo: dali em diante cada gravação já é anotada
+    await Promise.all([carregar(), carregarRotina(), carregarFinancas(), carregarMensagens()]);
     // abre na última área usada (o ícone do app sempre aponta para o treino)
     const ult = await DB.kvLer('app_area');
     if (AREAS[ult] && ult !== 'treino' && /^(#\/hoje)?$/.test(location.hash)) history.replaceState(null, '', AREAS[ult].ini);
@@ -379,12 +423,13 @@ function pedirArmazenamento() { navigator.storage?.persist?.().catch(() => {}); 
   rota();
   retomarFoco();
   armarAvisos();
+  sincronizar({ todas: true });
   window.FORJA_ABRIU = true;
   if ('serviceWorker' in navigator && window.isSecureContext) {
     const tinha = !!navigator.serviceWorker.controller;
     navigator.serviceWorker.register('sw.js').catch(() => {});
     navigator.serviceWorker.addEventListener('controllerchange', () => { if (tinha) toastAcao('Chegou uma versão nova do Forja.', 'Atualizar', () => location.reload(), 9000); });
-    navigator.serviceWorker.addEventListener('message', e => { if (typeof e.data?.ir === 'string' && e.data.ir.startsWith('#/')) ir(e.data.ir); }); // toque em uma notificação
+    navigator.serviceWorker.addEventListener('message', e => { if (typeof e.data?.ir === 'string' && e.data.ir.startsWith('#/')) { if (location.hash === e.data.ir) rota(); else ir(e.data.ir); } }); // toque em uma notificação
   }
 })();
 

@@ -1,6 +1,6 @@
 /* Rotina › Hábitos: semana e grade de cada hábito, detalhe (corrente, força, calendário) e editor. */
 import { iso, somaDias, deIso, fmtN, num } from './calc.js';
-import { $, esc, ico, toast, toastAcao, folha, ir, escolher, perguntar, bolha, seg, tocarSeg, valorSeg, campoCores, campoIcones, anel, toqueLongo } from './ui.js';
+import { $, esc, ico, toast, toastAcao, folha, ir, escolher, perguntar, bolha, seg, tocarSeg, valorSeg, campoCores, campoIcones, anel, toqueLongo, aoAtualizar } from './ui.js';
 import { R, MODOS, CORES, NEUTRA, salvarHabito, salvarHabitos, apagarHabito } from './rotina-estado.js';
 import * as K from './rotina-calc.js';
 import { tocarHabito, gravarDia, copiaDia, registrarSono } from './telas-rotina.js';
@@ -57,6 +57,7 @@ export function telaHabitos(main) {
       ${arq.length ? `<details class="mais-op"><summary>Arquivados (${arq.length})</summary>${arq.map(h => `<a class="item" href="#/rotina/h/${h.id}">${ico(h.ic)}<span class="item-t"><b>${esc(h.nome)}</b></span>${ico('seta')}</a>`).join('')}</details>` : ''}</div>`;
   };
   desenhar();
+  aoAtualizar(desenhar);
   const longo = toqueLongo(main, '.hc-s [data-h]', el => folhaHabito(R.habitos.find(h => h.id === el.dataset.h), el.dataset.d, desenhar));
   main.onclick = async e => {
     if (longo()) return;
@@ -137,6 +138,7 @@ export function telaHabito(main, id) {
       <button class="btn s" data-a="arquivar">${ico('cofre')} ${h.arq ? 'Voltar a usar' : 'Arquivar (guarda o histórico)'}</button></div>`;
   };
   desenhar();
+  aoAtualizar(desenhar);
   main.onclick = async e => {
     const q = e.target.closest('[data-d]'), h = R.habitos.find(x => x.id === id);
     if (q) { folhaHabito(h, q.dataset.d, desenhar); return; }

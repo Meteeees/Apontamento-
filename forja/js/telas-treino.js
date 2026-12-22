@@ -1,8 +1,9 @@
 /* Telas de treino: início, gerador, treino em andamento, resumo, histórico, biblioteca e exercício. */
 import { S, idx, salvarAtivo, salvarTreino, apagarTreino, salvarRotina, apagarRotina, alternarFav, uid, salvarExercicio, salvarPerfil } from './estado.js';
+import { agora, meu } from './sincronia.js';
 import { EX, EXERCICIOS, MUSCULOS, EQUIP, DIAS, PROGRAMAS, respiracao } from './exercicios.js';
 import * as C from './calc.js';
-import { $, esc, ico, toast, folha, ir, confirmar, mapaCorpo, grafLinha, fmtKg, fmtData, fmtDataCurta, fmtDur, fmtRelogio, quandoFoi, corRec, parametros } from './ui.js';
+import { $, esc, ico, toast, folha, ir, confirmar, mapaCorpo, grafLinha, fmtKg, fmtData, fmtDataCurta, fmtDur, fmtRelogio, quandoFoi, corRec, parametros, aoAtualizar } from './ui.js';
 
 const nomeEx = id => EX[id]?.n || 'Exercício removido';
 const musc = ex => ex ? ex.m.map(m => MUSCULOS[m]?.n || m).join(', ') : '';
@@ -21,7 +22,7 @@ export function telaTreino(main) {
   for (const t of hist) { const d = new Date(t.inicio), k = d.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' }); (porMes[k] ||= []).push(t); }
   main.innerHTML = `<div class="pag">
     <header class="topo"><h1>Treino</h1><a class="ib" href="#/exercicios" aria-label="Biblioteca de exercícios">${ico('livro')}</a></header>
-    ${S.ativo ? `<a class="card destaque linha-link" href="#/treino/ativo">${ico('fogo')}<div><b>${esc(S.ativo.nome)}</b><small>Em andamento há ${fmtDur(Date.now() - S.ativo.inicio)}</small></div>${ico('seta')}</a>` : ''}
+    ${S.ativo ? `<a class="card destaque linha-link" href="#/treino/ativo">${ico('fogo')}<div><b>${esc(S.ativo.nome)}</b><small>Em andamento há ${fmtDur(agora() - S.ativo.inicio)}</small></div>${ico('seta')}</a>` : ''}
     <div class="grade2">
       <a class="card acao" href="#/treino/gerar">${ico('raio')}<b>Montar treino</b><small>Inteligente, sem repetir exercícios</small></a>
       <button class="card acao" data-a="livre">${ico('mais')}<b>Treino livre</b><small>Escolha os exercícios na hora</small></button>
@@ -92,7 +93,7 @@ export async function iniciarTreino({ nome, exs = [], diaId, rotinaId }) {
     if (temSeries && !await confirmar('Já existe um treino em andamento.', { ok: 'Descartar e começar outro', perigo: true, detalhe: 'O treino atual será perdido. Para guardá-lo, toque em Cancelar e finalize-o antes.' })) { ir('#/treino/ativo'); return; }
   }
   pararDescanso();
-  S.ativo = { id: uid(), inicio: Date.now(), nome, diaId: diaId || null, rotinaId: rotinaId || null, exs: exs.map(exAtivo) };
+  S.ativo = { id: uid(), inicio: agora(), nome, diaId: diaId || null, rotinaId: rotinaId || null, exs: exs.map(exAtivo) };
   salvarAtivo(true);
   ir('#/treino/ativo');
   if (!exs.length) setTimeout(() => escolherExercicios({ titulo: 'Adicionar exercícios', multi: true, aoEscolher: ids => { S.ativo.exs.push(...ids.map(id => exAtivo({ exId: id }))); salvarAtivo(); redesenharAtivo?.(); } }), 350);
@@ -262,7 +263,7 @@ export function telaAtivo(main) {
   const desenhar = () => {
     main.innerHTML = `<div class="pag ativo">
       <header class="topo"><a class="ib" href="#/treino" aria-label="Voltar">${ico('voltar')}</a>
-        <button class="titulo-btn" data-a="renomear"><b>${esc(A.nome)}</b><small id="relogio">${fmtRelogio((Date.now() - A.inicio) / 1000)}</small></button>
+        <button class="titulo-btn" data-a="renomear"><b>${esc(A.nome)}</b><small id="relogio">${fmtRelogio((agora() - A.inicio) / 1000)}</small></button>
         <button class="btn p mini-b" data-a="finalizar">${ico('check')} Finalizar</button></header>
       <div id="exs">${A.exs.map(cardEx).join('') || '<div class="card vazio-card"><p class="mut">Adicione exercícios para começar.</p></div>'}</div>
       <button class="btn s" data-a="add">${ico('mais')} Adicionar exercício</button>
@@ -276,7 +277,7 @@ export function telaAtivo(main) {
   };
   desenhar();
   clearInterval(tRelogio);
-  tRelogio = setInterval(() => { const r = $('#relogio'); if (r && S.ativo) r.textContent = fmtRelogio((Date.now() - S.ativo.inicio) / 1000); }, 1000);
+  tRelogio = setInterval(() => { const r = $('#relogio'); if (r && S.ativo) r.textContent = fmtRelogio((agora() - S.ativo.inicio) / 1000); }, 1000);
   manterTela();
   const vis = () => { if (document.visibilityState === 'visible') manterTela(); };
   document.addEventListener('visibilitychange', vis);
@@ -444,7 +445,7 @@ async function finalizar() {
     }
     if (melhor) prs.push({ exId: e.exId, kg: melhor.kg, reps: melhor.r });
   }
-  const t = { id: A.id, inicio: A.inicio, fim: Date.now(), nome: A.nome, diaId: A.diaId || C.inferirDia({ exs }, Object.keys(DIAS)), rotinaId: A.rotinaId, exs, prs };
+  const t = { id: A.id, inicio: A.inicio, fim: agora(), nome: A.nome, diaId: A.diaId || C.inferirDia({ exs }, Object.keys(DIAS)), rotinaId: A.rotinaId, exs, prs };
   await salvarTreino(t);
   S.ativo = null;
   salvarAtivo(true);
@@ -527,7 +528,7 @@ function bip() {
 export function comecarDescanso(seg, nome) {
   if (!S.ativo) return;
   try { audio ||= new (window.AudioContext || window.webkitAudioContext)(); audio.resume?.(); } catch (e) { /* sem áudio */ }
-  S.ativo.descanso = { fim: Date.now() + seg * 1000, total: seg, nome };
+  S.ativo.descanso = { fim: agora() + seg * 1000, total: seg, nome };
   salvarAtivo();
   iniciarDescanso();
 }
@@ -544,8 +545,9 @@ export function iniciarDescanso() {
   const tick = () => {
     const d = S.ativo?.descanso;
     if (!d) { pararDescanso(); return; }
-    const falta = (d.fim - Date.now()) / 1000;
+    const falta = (d.fim - agora()) / 1000;
     if (falta <= 0) {
+      if (!meu(S.ativo)) { clearInterval(tDesc); tDesc = null; el.classList.remove('on'); return; } // quem toca é o aparelho em que as séries estão sendo marcadas
       pararDescanso();
       navigator.vibrate?.([300, 120, 300]);
       bip();
@@ -635,6 +637,7 @@ export function telaBiblioteca(main) {
     if (e.target.closest('[data-a="novo"]')) criarExercicio(id => ir('#/ex/' + id));
   };
   desenhar();
+  aoAtualizar(desenhar);
 }
 
 function criarExercicio(depois) {
@@ -684,7 +687,7 @@ function blocoTecnica(ex) {
 export function telaExercicio(main, id) {
   const ex = EX[id];
   if (!ex) return ir('#/exercicios', true);
-  const ses = idx()[id] || [];
+  let ses = idx()[id] || [];
   let aba = parametros().get('aba') || 'tecnica';
   const desenhar = () => {
     const rec = C.recordes(ses);
@@ -715,4 +718,5 @@ export function telaExercicio(main, id) {
     if (b.dataset.a === 'fav') { const on = await alternarFav(id); toast(on ? 'Fixo: ele vai entrar nos treinos gerados sempre que possível.' : 'Não é mais fixo.', 3200); desenhar(); }
   };
   desenhar();
+  aoAtualizar(() => { ses = idx()[id] || []; desenhar(); });
 }

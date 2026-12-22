@@ -3,11 +3,13 @@ import { S } from './estado.js';
 import { DIAS } from './exercicios.js';
 import * as C from './calc.js';
 import { iso, somaDias, deIso } from './calc.js';
-import { $, esc, ico, toast, toastAcao, folha, ir, escolher, perguntar, bolha, marcaX, seg, fichas, tocarSeg, valorSeg, campoCores, campoIcones, toqueLongo, parametros, temFolha, avisarMenus } from './ui.js';
+import { $, esc, ico, toast, toastAcao, folha, ir, escolher, perguntar, bolha, marcaX, seg, fichas, tocarSeg, valorSeg, campoCores, campoIcones, toqueLongo, parametros, temFolha, avisarMenus, aoAtualizar } from './ui.js';
+import { cartaoFrase } from './telas-mensagens.js';
 import { R, MODOS, CATS, CORES, NEUTRA, temRotina, diaR, matDe, salvarDiaR, salvarBloco, apagarBloco, salvarTarefa, apagarTarefa, salvarHabitos, passarMarcas } from './rotina-estado.js';
 import * as K from './rotina-calc.js';
 import { contasDoMes, reais } from './fin-calc.js';
 import { SUGESTOES, editarHabito, folhaHabito } from './telas-habitos.js';
+import { focoAgora, relogioFoco } from './telas-foco.js';
 
 const { hm, hmInput, deHm, durTxt } = K;
 const MES_L = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
@@ -97,7 +99,7 @@ function acoesBloco(b, data, grande) {
 
 function cartaoAgora(data) {
   const min = K.agoraMin(), bs = K.blocosDoDia(data);
-  if (R.foco) return `<a class="card destaque" href="#/rotina/foco"><div class="rot">${ico('foco')} Foco em andamento</div><h2>${esc(matDe(R.foco.mat)?.n || 'Estudo')}</h2><p class="mut">Toque para voltar ao cronômetro.</p></a>`;
+  if (R.foco) return `<a class="card destaque" href="#/rotina/foco"><div class="rot">${ico('foco')} Foco em andamento</div><h2>${esc(matDe(R.foco.mat)?.n || 'Estudo')}</h2><p class="fc-m"><b class="num" data-foco>${relogioFoco()}</b> <span class="mut">${focoAgora(R.foco).pausado ? 'pausado' : focoAgora(R.foco).fase === 'pausa' ? 'na pausa' : 'correndo'}</span></p></a>`;
   const agora = bs.filter(b => K.fase(b, data, min) === 'agora'), ativo = agora.find(b => !K.passivo(b) && !K.blocoFeito(b, data)) || agora.find(K.passivo);
   const prox = bs.find(b => b.ini != null && b.ini > min && !K.blocoFeito(b, data));
   const solto = bs.find(b => b.ini == null && !K.blocoFeito(b, data));
@@ -175,7 +177,7 @@ export function telaRotina(main) {
         <a class="corr ${c.n ? '' : 'zero'}" href="#/rotina/evolucao" aria-label="Corrente de ${c.n} ${c.n === 1 ? 'dia' : 'dias'}">${marcaX()}<b>${c.n}</b></a>
         <a class="ib" href="#/rotina/ajustes" aria-label="Ajustes da rotina">${ico('ajustes')}</a></header>
       ${tira(data)}
-      ${hoje && c.risco ? `<div class="card aviso-c">${ico('alerta')}<div><b>O último dia ficou sem X</b><p>Falhar um dia acontece. O problema é falhar dois seguidos: hoje conta.</p></div></div>` : ''}
+      ${hoje ? cartaoFrase(c.risco) : ''}
       ${hoje ? cartaoAgora(data) : ''}
       ${vence.map(x => `<a class="card linha-link" href="#/financas">${ico('carteira')}<div><b>Vence ${hoje ? 'hoje' : 'neste dia'}: ${esc(x.d)}</b><small>${reais(x.v)}</small></div>${ico('seta')}</a>`).join('')}
       ${cartaoSono(data)}
@@ -195,6 +197,7 @@ export function telaRotina(main) {
     return bs.length ? `<button class="card linha-link" data-dia="${d}">${ico(m.ic)}<div><b>Amanhã${p ? ` começa às ${hm(p.ini)}` : ''}</b><small>${m.id === 'normal' ? '' : m.n + ' · '}${e.plano ? `${durTxt(e.plano)} de estudo` : `${bs.length} ${bs.length > 1 ? 'blocos' : 'bloco'}`}</small></div>${ico('seta')}</button>` : '';
   };
   desenhar();
+  aoAtualizar(() => temRotina() || R.tarefas.length ? desenhar() : false);
 
   const acha = id => K.blocosDoDia(data).find(b => b.id === id) || R.blocos.find(b => b.id === id);
   const longo = toqueLongo(main, '[data-hab]', el => folhaHabito(R.habitos.find(h => h.id === el.dataset.hab), data, desenhar));

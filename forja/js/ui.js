@@ -64,6 +64,8 @@ const I = {
   mala: '<rect x="3.5" y="8" width="17" height="11.5" rx="2.2"/><path d="M9 8V6.3A1.8 1.8 0 0 1 10.8 4.5h2.4A1.8 1.8 0 0 1 15 6.3V8M3.5 13h17M12 12v2"/>',
   capelo: '<path d="M2.5 9.6 12 5l9.5 4.6L12 14.2z"/><path d="M6.5 11.6v4.6c1.5 1.5 3.3 2.2 5.5 2.2s4-.7 5.5-2.2v-4.6M21.5 9.6v5"/>',
   redacao: '<path d="M6 3.5h8.5L19 8v12.5H6z"/><path d="M14.2 3.7v4.6H19M9 12.3h7M9 16h5"/>',
+  sinc: '<path d="M5 10.5a7.2 7.2 0 0 1 12.6-3.2L20 9.5"/><path d="M20 4.8v4.7h-4.7"/><path d="M19 13.5a7.2 7.2 0 0 1-12.6 3.2L4 14.5"/><path d="M4 19.2v-4.7h4.7"/>',
+  tablet: '<rect x="4.6" y="2.8" width="14.8" height="18.4" rx="2"/><path d="M10.8 18.3h2.4"/>',
   celular: '<rect x="7" y="2.8" width="10" height="18.4" rx="2.3"/><path d="M10.8 18.2h2.4"/>',
   semcelular: '<path d="M7 7.6v11.3a2.3 2.3 0 0 0 2.3 2.3h5.4a2.3 2.3 0 0 0 2.2-1.7M8.2 3.1a2.3 2.3 0 0 1 1.1-.3h5.4A2.3 2.3 0 0 1 17 5.1v8.6M3.8 4.2l16.4 16"/>',
   camiseta: '<path d="M8.6 4 3.8 6.6l1.9 4L8 9.8V20h8V9.8l2.3.8 1.9-4L15.4 4a3.5 3.5 0 0 1-6.8 0z"/>',
@@ -158,6 +160,10 @@ addEventListener('popstate', () => {
   if (pilha.length) pilha.at(-1).fecharSemHistorico();
 });
 export const temFolha = () => pilha.length > 0;
+/** Cada tela diz como se redesenhar quando chegam dados de outro aparelho, sem perder filtro, dia nem rolagem. false: precisa da tela do zero. */
+let refazer = null;
+export const aoAtualizar = fn => { refazer = fn; };
+export const refazerTela = () => !!refazer && refazer() !== false;
 /** Fecha tudo sem mexer no histórico (usado quando a tela muda por outro caminho). */
 export const fecharFolhas = () => [...pilha].forEach(f => f.fecharSemHistorico());
 /** Parâmetros depois do "?" no endereço (#/rota?chave=valor). */

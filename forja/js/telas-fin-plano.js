@@ -1,6 +1,7 @@
 /* Finanças: planejar (fixas, limites, metas e futuro), análise do mês e ajustes. */
 import { iso, deIso } from './calc.js';
-import { $, esc, ico, toast, toastAcao, folha, escolher, confirmar, bolha, seg, fichas, tocarSeg, valorSeg, campoCores, campoIcones, parametros, avisarMenus } from './ui.js';
+import { $, esc, ico, toast, toastAcao, folha, escolher, confirmar, bolha, seg, fichas, tocarSeg, valorSeg, campoCores, campoIcones, parametros, avisarMenus, aoAtualizar } from './ui.js';
+import { linkSinc } from './telas-sincronia.js';
 import { CORES } from './rotina-estado.js';
 import { F, TIPOS_CONTA, catDe, metaDe, salvarFixo, apagarFixo, salvarMeta, apagarMeta, salvarCat, salvarCenarios, salvarCfgF } from './fin-estado.js';
 import * as M from './fin-calc.js';
@@ -18,6 +19,7 @@ export function telaPlanejar(main) {
   const telas = { fixas: vFixas, limites: vLimites, metas: vMetas, futuro: vFuturo };
   const desenhar = () => { main.innerHTML = `<div class="pag"><header class="topo"><h1>Planejar</h1><a class="ib" href="#/financas/ajustes" aria-label="Ajustes de finanças">${ico('ajustes')}</a></header>${seg('v', [['fixas', 'Fixas'], ['limites', 'Limites'], ['metas', 'Metas'], ['futuro', 'Futuro']], vista)}${(telas[vista] || vFixas)()}</div>`; };
   desenhar();
+  aoAtualizar(desenhar);
   main.onchange = async e => { const c = e.target.closest('[data-cen]'); if (c) { await salvarCenarios(F.cenarios.map(x => x.id === c.dataset.cen ? { ...x, on: c.checked } : x)); desenhar(); } if (e.target.id === 'fuM') { await salvarCfgF({ usarMedia: e.target.checked }); desenhar(); } };
   main.onclick = async e => {
     const s = tocarSeg(e, main);
@@ -225,6 +227,7 @@ export function telaAnalise(main) {
       ${r.sai ? `<section class="card"><h3>Fixo e variável</h3>${[['Contas fixas', r.fixas, CORES_SEG.fixas], ['Outros gastos', r.avulsos, CORES_SEG.outros]].map(([n, v, c]) => `<div class="mt-l"><span><i style="--c:${c}"></i>${n}</span><small class="num">${reais(v)} · ${Math.round(v / r.sai * 100)}%</small><div class="barra"><i style="width:${(v / r.sai * 100).toFixed(0)}%;background:${c}"></i></div></div>`).join('')}</section>` : ''}</div>`;
   };
   desenhar();
+  aoAtualizar(desenhar);
   main.onclick = async e => { if (await toqueTopo(e, desenhar)) return; const s = tocarSeg(e, main); if (s) { t = s.v; desenhar(); } };
 }
 
@@ -236,10 +239,11 @@ export function telaAjustesFin(main) {
         ${F.contas.filter(c => c.tipo !== 'cartao').length > 1 ? `<label class="lin-sel"><span>Já vem marcada ao lançar</span><select id="afP">${F.contas.filter(c => c.tipo !== 'cartao').map(c => `<option value="${c.id}" ${F.cfg.contaPadrao === c.id ? 'selected' : ''}>${esc(c.n)}</option>`).join('')}</select></label>` : ''}</section>
       ${['d', 'r'].map(t => `<section class="card"><div class="cab"><h3>Categorias de ${t === 'd' ? 'gastos' : 'receitas'}</h3><button class="lnk" data-a="cat" data-t="${t}">${ico('mais')} Categoria</button></div><div class="cats ver">${F.cats.filter(c => c.t === t && !c.arq).map(c => `<button type="button" data-cat="${c.id}" style="--c:${c.cor}"><span>${ico(c.ic)}</span><small>${esc(c.n)}</small></button>`).join('')}</div></section>`).join('')}
       <a class="card linha-link" href="#/plano">${ico('subir')}<div><b>Usar um plano pronto</b><small>Importa contas, metas e rotina de um arquivo ou link</small></div>${ico('seta')}</a>
-      <a class="card linha-link" href="#/dados">${ico('cofre')}<div><b>Dados e backup</b><small>Guardar uma cópia, restaurar ou apagar</small></div>${ico('seta')}</a>
+      ${linkSinc()}<a class="card linha-link" href="#/dados">${ico('cofre')}<div><b>Dados e backup</b><small>Guardar uma cópia, restaurar ou apagar</small></div>${ico('seta')}</a>
       <div class="card dica">${ico('cadeado')}<p>Tudo fica só neste aparelho. O app não se conecta ao banco nem envia nada.</p></div></div>`;
   };
   desenhar();
+  aoAtualizar(desenhar);
   main.onchange = async e => { if (e.target.id === 'afP') { await salvarCfgF({ contaPadrao: e.target.value }); desenhar(); } };
   main.onclick = e => { const c = e.target.closest('[data-conta]'), k = e.target.closest('[data-cat]'), a = e.target.closest('[data-a]'); if (c) editarConta(F.contas.find(x => x.id === c.dataset.conta), desenhar); else if (k) editarCat(catDe(k.dataset.cat), k.dataset.t, desenhar); else if (a?.dataset.a === 'conta') editarConta(null, desenhar); else if (a?.dataset.a === 'cat') editarCat(null, a.dataset.t, desenhar); };
 }

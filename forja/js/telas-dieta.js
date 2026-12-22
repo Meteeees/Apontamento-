@@ -3,7 +3,7 @@ import { S, diaDe, salvarDia, salvarAlimento, apagarAlimento, uid, idx, tend } f
 import { ALIMENTOS } from './alimentos.js';
 import { EX, MUSCULOS } from './exercicios.js';
 import * as C from './calc.js';
-import { $, esc, ico, toast, folha, confirmar, anel, barra, grafLinha, grafBarras, fmtKg, fmtData, fmtDataCurta, parametros } from './ui.js';
+import { $, esc, ico, toast, folha, confirmar, anel, barra, grafLinha, grafBarras, fmtKg, fmtData, fmtDataCurta, parametros, aoAtualizar } from './ui.js';
 
 const REFS = [['cafe', 'Café da manhã', 'sol'], ['almoco', 'Almoço', 'garfo'], ['lanche', 'Lanche', 'garfo'], ['jantar', 'Jantar', 'lua'], ['ceia', 'Ceia', 'lua']];
 const norm = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -65,6 +65,7 @@ export function telaDieta(main) {
     }
   };
   desenhar();
+  aoAtualizar(desenhar);
 }
 
 const qtdTxt = i => `${C.fmtN(i.q, 2)} ${i.u}${i.u !== 'g' && i.u !== 'ml' && i.g ? ` (${C.fmtN(i.g, 0)} g)` : ''} · ${C.fmtN(i.p, 1)} g prot.`;
@@ -308,6 +309,7 @@ export function telaProgresso(main) {
   };
   main.onchange = e => { if (e.target.id === 'pgEx') { exGraf = e.target.value; desenhar(); } };
   desenhar();
+  aoAtualizar(desenhar);
 }
 
 function progCorpo() {

@@ -1,0 +1,4 @@
+[build]
+  publish = "publico"
+[functions]
+  directory = "netlify/functions"

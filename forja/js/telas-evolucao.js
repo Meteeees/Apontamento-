@@ -1,11 +1,14 @@
 /* Rotina › Evolução: calendário do X, estudo por semana, acertos, sono e revisão da semana. E os ajustes da Rotina. */
 import { iso, somaDias, deIso, fmtN, num, clamp } from './calc.js';
-import { $, esc, ico, toast, folha, seg, tocarSeg, marcaX, parametros } from './ui.js';
+import { $, esc, ico, toast, folha, seg, tocarSeg, marcaX, parametros, aoAtualizar } from './ui.js';
+import { linkSinc } from './telas-sincronia.js';
 import { R, MODOS, matDe, salvarCfg, salvarRevisao } from './rotina-estado.js';
 import * as K from './rotina-calc.js';
 import { barrasEmp, linhas } from './graficos.js';
 import { cartaoProva, editarProva, editarMateria } from './telas-foco.js';
-import { exportarAgenda, ligarAvisos } from './agenda.js';
+import { exportarAgenda } from './agenda.js';
+import { ligarAvisos, atualizarAvisos } from './avisos.js';
+import { cartaoRespostas } from './telas-mensagens.js';
 
 const { durTxt } = K;
 const horasG = (h, eixo) => eixo ? fmtN(h, 1) + (h ? 'h' : '') : durTxt(h * 60); // o gráfico recebe horas
@@ -30,11 +33,13 @@ export function telaEvolucao(main) {
       <div class="card"><div class="cab"><h3>Estudo por semana</h3></div>${temEstudo ? barrasEmp({ cabeca: 'Semana de', rotulos: semanas.map(d => ({ t: dm(d), dica: `Semana de ${dm(d)}` })), series: mats.map(x => ({ n: x.n, cor: x.cor, v: rs.map(r => (r.porMat[x.id] || 0) / 60) })), alvos: rs.map((r, i) => semanas[i] >= K.segunda(ini) ? r.plano / 60 : 0), fmt: horasG, atual: 7 }) : `<p class="mut peq">Registre o estudo no Foco para ver as horas de cada semana por matéria.</p>${s.plano ? `<p class="mut peq">Plano desta semana: ${durTxt(s.plano)}.</p>` : ''}`}</div>
       ${comQ.length ? `<div class="card"><div class="cab"><h3>Acertos por matéria</h3><span class="mut peq">60 dias</span></div>${comQ.map(x => { const d = d60[x.id]; return `<div class="mt-l"><span><i style="--c:${x.cor}"></i>${esc(x.n)}</span><small class="num">${Math.round(d.pct * 100)}% de ${d.q}</small><div class="barra"><i style="width:${(d.pct * 100).toFixed(0)}%;background:${x.cor}"></i></div></div>`; }).join('')}<p class="mut peq">Da mais fraca para a mais forte.</p></div>` : ''}
       ${nSono ? `<div class="card"><div class="cab"><h3>Sono</h3><span class="mut peq">média de 7 dias: ${K.sonoMedia(7) == null ? '–' : durTxt(K.sonoMedia(7) * 60)}</span></div>${linhas({ cabeca: 'Noite', rotulos: noites.map(d => ({ t: dm(d), dica: `${K.DIAS_CURTO[K.dow(d)]}, ${dm(d)}` })), series: [{ n: 'Sono', cor: '#338ced', v: sono, pontos: true, liga: true }], fmt: (v, eixo) => eixo ? `${fmtN(v, 0)}h` : durTxt(v * 60), min: Math.max(0, Math.floor(Math.min(6, ...sono.filter(x => x != null))) - 1), ref: R.cfg.sonoMeta ? { n: `meta ${fmtN(R.cfg.sonoMeta, 1)}h`, v: R.cfg.sonoMeta } : null })}</div>` : ''}
+      ${cartaoRespostas()}
       ${prova ? cartaoProva(prova) : ''}
       <div class="card"><div class="cab"><h3>Revisões da semana</h3><button class="lnk" data-a="rev" data-s="${semRev || seg0}">${ico('mais')} Fazer</button></div>
         ${Object.values(R.revisoes).filter(r => r.em).sort((x, y) => x.id < y.id ? 1 : -1).slice(0, 12).map(r => `<button class="item" data-a="rev" data-s="${r.id}"><span class="item-t"><b>${dm(r.id)} a ${dm(somaDias(r.id, 6))}</b><small>${esc([r.bom && 'Funcionou: ' + r.bom, r.travou && 'Travou: ' + r.travou, r.ajuste && 'Mudança: ' + r.ajuste].filter(Boolean).join(' · ') || 'Sem anotações')}</small></span>${ico('seta')}</button>`).join('') || '<p class="mut peq">No domingo, dois minutos para ver o que funcionou e o que travou.</p>'}</div></div>`;
   };
   desenhar();
+  aoAtualizar(desenhar);
   main.onclick = e => {
     const b = e.target.closest('[data-a]');
     if (!b) return;
@@ -78,15 +83,17 @@ export function telaAjustesRotina(main) {
       <div class="card"><h3>${ico('lua')} Sono</h3><label class="campo"><span>Meta de horas (0 desliga)</span><input id="ajS" inputmode="decimal" value="${fmtN(c.sonoMeta, 1)}"></label><p class="mut peq">Se a noite ficar abaixo da meta, o app sugere cortar um bloco de estudo, não o sono.</p></div>
       <div class="card"><h3>${ico('foco')} Foco</h3><div class="lin2"><label class="campo"><span>Pomodoro (min)</span><input id="ajF" inputmode="numeric" value="${c.foco}"></label><label class="campo"><span>Pausa (min)</span><input id="ajP" inputmode="numeric" value="${c.pausa}"></label></div>
         <label class="tog"><input type="checkbox" id="ajT" ${c.telaLigada ? 'checked' : ''}><span>Manter a tela ligada no foco</span></label><label class="tog"><input type="checkbox" id="ajM" ${c.som ? 'checked' : ''}><span>Som no fim de cada bloco</span></label></div>
+      <a class="card linha-link" href="#/rotina/mensagens">${ico('bandeira')}<div><b>Mensagens que cobram</b><small>${c.msg.on ? 'Ligadas' : 'Frases sérias para você não sair do caminho'}</small></div>${ico('seta')}</a>
       <div class="card"><h3>${ico('sino')} Lembretes</h3><label class="tog"><input type="checkbox" id="ajA" ${c.avisos ? 'checked' : ''}><span>Avisar antes de cada bloco</span></label><label class="campo"><span>Quantos minutos antes</span><input id="ajN" inputmode="numeric" value="${c.antes}"></label>
         <p class="mut peq">O aviso do app só toca com o Forja aberto ou em segundo plano recente. Para tocar sempre, mande os blocos para a agenda do celular.</p><button class="btn s" data-a="ics">${ico('calendario')} Mandar para a agenda</button></div>
       <div class="card"><div class="cab"><h3>${ico('capelo')} Matérias e prova</h3><button class="lnk" data-a="mat">${ico('mais')} Matéria</button></div>
         ${R.materias.map(m => `<button class="item" data-mat="${m.id}">${ico(m.ic)}<span class="item-t"><b>${esc(m.n)}</b><small>peso ${fmtN(m.peso || 1, 1)}</small></span>${ico('seta')}</button>`).join('')}
         <button class="item" data-a="prova">${ico('bandeira')}<span class="item-t"><b>${esc(c.prova?.nome || 'Prova')}</b><small>${c.prova?.data ? deIso(c.prova.data).toLocaleDateString('pt-BR') : 'sem data'}</small></span>${ico('seta')}</button></div>
       <a class="card linha-link" href="#/plano">${ico('subir')}<div><b>Usar um plano pronto</b><small>Importa blocos, hábitos e contas de um arquivo ou link</small></div>${ico('seta')}</a>
-      <a class="card linha-link" href="#/dados">${ico('cofre')}<div><b>Dados e backup</b><small>Guardar uma cópia, restaurar ou apagar</small></div>${ico('seta')}</a></div>`;
+      ${linkSinc()}<a class="card linha-link" href="#/dados">${ico('cofre')}<div><b>Dados e backup</b><small>Guardar uma cópia, restaurar ou apagar</small></div>${ico('seta')}</a></div>`;
   };
   desenhar();
+  aoAtualizar(desenhar);
   const n = (id, a, b, p) => { const v = Math.round((num($(id, main).value) || 0) * 10) / 10; return clamp(Number.isFinite(v) ? v : p, a, b); };
   main.onchange = async e => {
     const t = e.target;
@@ -96,7 +103,7 @@ export function telaAjustesRotina(main) {
     if (t.id === 'ajF' || t.id === 'ajP') await salvarCfg({ foco: Math.round(n('#ajF', 5, 180, 50)), pausa: Math.round(n('#ajP', 1, 60, 10)) });
     if (t.id === 'ajT') await salvarCfg({ telaLigada: t.checked });
     if (t.id === 'ajM') await salvarCfg({ som: t.checked });
-    if (t.id === 'ajN') await salvarCfg({ antes: Math.round(n('#ajN', 0, 120, 5)) });
+    if (t.id === 'ajN') { await salvarCfg({ antes: Math.round(n('#ajN', 0, 120, 5)) }); atualizarAvisos(); }
     if (t.id === 'ajA') t.checked = await ligarAvisos(t.checked);
     if (t.id !== 'ajA') toast('Salvo.', 1200);
   };

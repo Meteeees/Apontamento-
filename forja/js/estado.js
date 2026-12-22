@@ -1,5 +1,6 @@
 /* Estado do app em memória (carregado do IndexedDB na abertura) e as gravações. */
 import * as DB from './db.js';
+import { aparelho } from './sincronia.js';
 import { registrarCustom, indice, iso, tendencia } from './calc.js';
 
 export const PERFIL_PADRAO = {
@@ -21,23 +22,28 @@ export const idx = () => (_idx ||= indice(S.treinos));
 export const tend = () => (_tend ||= tendencia(S.dias));
 const mudouTreinos = () => { _idx = null; };
 
-export async function carregar() {
+/** Lê tudo do banco e devolve a função que troca a memória de uma vez só (sem ninguém ver metade). */
+export async function lerTreino() {
   const [perfil, treinos, dias, rotinas, alimentos, analises, exCustom, ativo, fav] = await Promise.all([
     DB.kvLer('perfil'), DB.todos('treinos'), DB.todos('dias'), DB.todos('rotinas'), DB.todos('alimentos'),
     DB.todos('analises'), DB.todos('exercicios'), DB.kvLer('ativo'), DB.kvLer('favoritos')
   ]);
-  S.perfil = perfil ? { ...PERFIL_PADRAO, ...perfil } : null;
-  S.treinos = (treinos || []).sort((a, b) => a.inicio - b.inicio);
-  S.dias = Object.fromEntries((dias || []).map(d => [d.id, d]));
-  S.rotinas = (rotinas || []).sort((a, b) => (b.usado || b.criado || 0) - (a.usado || a.criado || 0));
-  S.alimentos = alimentos || [];
-  S.analises = (analises || []).sort((a, b) => b.data - a.data);
-  S.exCustom = exCustom || [];
-  registrarCustom(S.exCustom);
-  S.ativo = ativo || null;
-  S.fav = new Set(fav || []);
-  _idx = null; _tend = null;
+  return () => {
+    S.perfil = perfil ? { ...PERFIL_PADRAO, ...perfil } : null;
+    S.treinos = (treinos || []).sort((a, b) => a.inicio - b.inicio);
+    S.dias = Object.fromEntries((dias || []).map(d => [d.id, d]));
+    S.rotinas = (rotinas || []).sort((a, b) => (b.usado || b.criado || 0) - (a.usado || a.criado || 0));
+    S.alimentos = alimentos || [];
+    S.analises = (analises || []).sort((a, b) => b.data - a.data);
+    S.exCustom = exCustom || [];
+    registrarCustom(S.exCustom);
+    // o treino aberto na tela continua o mesmo objeto; com gravação pendente, vale o que está na tela
+    if (!tAtivo && JSON.stringify(S.ativo) !== JSON.stringify(ativo || null)) S.ativo = ativo || null;
+    S.fav = new Set(fav || []);
+    _idx = null; _tend = null;
+  };
 }
+export const carregar = async () => (await lerTreino())();
 
 export const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 
@@ -57,10 +63,12 @@ export async function apagarTreino(id) {
 }
 
 let tAtivo = null;
+export const gravandoAtivo = () => !!tAtivo;
 /** Grava o treino em andamento (com um pequeno atraso para não gravar a cada tecla). */
 export function salvarAtivo(ja) {
-  clearTimeout(tAtivo);
-  const go = () => (S.ativo ? DB.kvSalvar('ativo', S.ativo) : DB.kvApagar('ativo')).catch(() => {});
+  clearTimeout(tAtivo); tAtivo = null;
+  if (S.ativo) S.ativo.ap = aparelho();
+  const go = () => { tAtivo = null; return (S.ativo ? DB.kvSalvar('ativo', S.ativo) : DB.kvApagar('ativo')).catch(() => {}); };
   if (ja) return go();
   tAtivo = setTimeout(go, 350);
 }

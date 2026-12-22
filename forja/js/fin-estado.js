@@ -43,19 +43,23 @@ export const esquecerF = () => { memo = new Map(); };
 
 const copiaCats = () => CATS_PADRAO.map(c => ({ ...c }));
 
-export async function carregarFinancas() {
+/** Lê tudo do banco e devolve a função que troca a memória de uma vez só. */
+export async function lerFinancas() {
   const [cfg, contas, lancs, fixos, metas, cats, cenarios] = await Promise.all([
     DB.kvLer('f_cfg'), DB.todos('f_contas'), DB.todos('f_lancs'), DB.todos('f_fixos'), DB.todos('f_metas'), DB.todos('f_cats'), DB.kvLer('f_cenarios')
   ]);
-  F.cfg = { ...CFG_FIN, ...(cfg || {}) };
-  F.contas = (contas || []).sort((a, b) => (a.ordem ?? 99) - (b.ordem ?? 99));
-  F.lancs = lancs || [];
-  F.fixos = fixos || [];
-  F.metas = (metas || []).sort((a, b) => (a.ordem ?? 99) - (b.ordem ?? 99));
-  F.cats = cats?.length ? cats.sort((a, b) => (a.ordem ?? 99) - (b.ordem ?? 99)) : copiaCats();
-  F.cenarios = cenarios || [];
-  esquecerF();
+  return () => {
+    F.cfg = { ...CFG_FIN, ...(cfg || {}) };
+    F.contas = (contas || []).sort((a, b) => (a.ordem ?? 99) - (b.ordem ?? 99));
+    F.lancs = lancs || [];
+    F.fixos = fixos || [];
+    F.metas = (metas || []).sort((a, b) => (a.ordem ?? 99) - (b.ordem ?? 99));
+    F.cats = cats?.length ? cats.sort((a, b) => (a.ordem ?? 99) - (b.ordem ?? 99)) : copiaCats();
+    F.cenarios = cenarios || [];
+    esquecerF();
+  };
 }
+export const carregarFinancas = async () => (await lerFinancas())();
 
 export const temFinancas = () => F.lancs.length + F.fixos.length + F.metas.length + F.contas.length > 0;
 
@@ -80,10 +84,10 @@ export async function apagarConta(id) {
   await DB.apagar('f_contas', id);
   if (F.cfg.contaPadrao === id) await salvarCfgF({ contaPadrao: F.contas.find(c => c.tipo !== 'cartao')?.id || null });
 }
-/** Quem começa a lançar sem criar conta ganha uma "Conta principal". */
+/** Quem começa a lançar sem criar conta ganha uma "Conta principal" (com o mesmo id em todos os aparelhos). */
 export async function garantirConta() {
   const c = F.contas.find(x => x.id === F.cfg.contaPadrao) || F.contas.find(x => x.tipo !== 'cartao');
-  return c || salvarConta({ n: 'Conta principal', tipo: 'corrente', ini: 0, cor: '#338ced', semSaldo: true });
+  return c || salvarConta({ id: 'c-principal', n: 'Conta principal', tipo: 'corrente', ini: 0, cor: '#338ced', semSaldo: true });
 }
 
 export async function salvarMeta(m) { m.id ||= 'm-' + uid(); m.ordem ??= F.metas.length; poe(F.metas, m); esquecerF(); await DB.salvar('f_metas', m); return m; }

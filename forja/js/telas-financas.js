@@ -1,6 +1,6 @@
 /* Finanças: resumo do mês, lançar, extrato e contas/cartões. Valores em centavos. */
 import { iso, somaDias, deIso } from './calc.js';
-import { $, esc, ico, toast, toastAcao, folha, ir, escolher, confirmar, bolha, seg, fichas, tocarSeg, valorSeg, campoCores, parametros, avisarMenus } from './ui.js';
+import { $, esc, ico, toast, toastAcao, folha, ir, escolher, confirmar, bolha, seg, fichas, tocarSeg, valorSeg, campoCores, parametros, avisarMenus, aoAtualizar } from './ui.js';
 import { CORES } from './rotina-estado.js';
 import { F, TIPOS_CONTA, temFinancas, catDe, contaDe, metaDe, ehCartao, salvarLanc, apagarLanc, salvarFixo, salvarConta, apagarConta, garantirConta, salvarCfgF } from './fin-estado.js';
 import * as M from './fin-calc.js';
@@ -121,6 +121,7 @@ export function telaFinancas(main) {
       ${metas.length ? `<section class="card"><div class="cab"><h3>Metas</h3><a class="lnk" href="#/financas/planejar?v=metas">Ver ${ico('seta')}</a></div>${metas.slice(0, 3).map(m => { const x = M.infoMeta(m); return `<a class="mt-l" href="#/financas/planejar?v=metas"><span>${ico(m.ic || 'cofre', 'pq')}${esc(m.n)}</span><small class="num">${reais(x.saldo)}${m.alvo ? ` de ${reais(m.alvo)}` : ''}</small><div class="barra"><i style="width:${((x.pct ?? (x.saldo ? 1 : 0)) * 100).toFixed(0)}%;background:${m.cor}"></i></div></a>`; }).join('')}</section>` : ''}</div>`;
   };
   desenhar();
+  aoAtualizar(() => temFinancas() ? desenhar() : false);
   main.onclick = async e => {
     if (await toqueTopo(e, desenhar)) return;
     const acha = k => [...M.contasDoMes(mesAtual()), ...M.atrasadas()].find(i => i.chave === k);
@@ -254,6 +255,7 @@ export function telaExtrato(main) {
       ${F.lancs.length ? `<button class="btn s" data-a="csv">${ico('baixar')} Baixar planilha (CSV)</button>` : ''}</div>`;
   };
   desenhar();
+  aoAtualizar(desenhar);
   main.oninput = e => { if (e.target.id === 'exQ') { q = e.target.value; $('#exL', main).innerHTML = corpo(); } };
   main.onclick = async e => {
     if (await toqueTopo(e, desenhar)) return;
@@ -299,6 +301,7 @@ export function telaConta(main, id) {
       <div class="card">${itens.length ? itens.map(i => `<button class="item" data-l="${i.lanc?.id || i.id || ''}">${bolha(iconeItem(i), corItem(i), 'p')}<span class="item-t"><b>${esc(nomeItem(i))}</b><small>${dm(i.data)}${parcTxt(i.parc) ? ' · ' + parcTxt(i.parc) : ''}</small></span><b class="num">${reais((i.t === 'r' || i.t === 'u' || (i.t === 'x' && i.para === id) ? 1 : -1) * i.v, { sinal: true })}</b></button>`).join('') : `<p class="mut peq">${cart ? 'Nenhuma compra nesta fatura.' : 'Nenhum lançamento nesta conta.'}</p>`}</div></div>`;
   };
   desenhar();
+  aoAtualizar(() => contaDe(id) ? desenhar() : false);
   main.onclick = async e => {
     const c = contaDe(id), ft = e.target.closest('[data-fat]'), l = e.target.closest('[data-l]'), a = e.target.closest('[data-a]')?.dataset.a;
     if (ft) { ym = somaMes(ym, +ft.dataset.fat); desenhar(); return; }

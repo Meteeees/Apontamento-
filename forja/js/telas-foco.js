@@ -1,10 +1,12 @@
 /* Rotina › Foco: cronômetro de estudo (livre ou pomodoro), registro de questões, matérias e a contagem para a prova. */
 import { iso, somaDias, deIso, numDia, fmtN, num } from './calc.js';
-import { $, esc, ico, toast, toastAcao, folha, confirmar, fichas, seg, tocarSeg, valorSeg, campoCores, campoIcones, bolha, parametros, fmtRelogio, temFolha, avisarMenus } from './ui.js';
+import { $, esc, ico, toast, toastAcao, folha, confirmar, fichas, seg, tocarSeg, valorSeg, campoCores, campoIcones, bolha, parametros, fmtRelogio, temFolha, avisarMenus, aoAtualizar } from './ui.js';
 import { R, CORES, matDe, salvarFoco, salvarSessao, apagarSessao, salvarMaterias, salvarCfg } from './rotina-estado.js';
 import * as K from './rotina-calc.js';
 import { copiaDia, gravarDia } from './telas-rotina.js';
-import { avisar } from './agenda.js';
+import { avisar } from './avisos.js';
+import { uid } from './estado.js';
+import { agora, meu } from './sincronia.js';
 
 const { hm, durTxt } = K;
 export const TIPOS = [['questoes', 'Questões', 'lapis'], ['teoria', 'Teoria', 'livro'], ['revisao', 'Revisão', 'trocar'], ['simulado', 'Simulado', 'tempo'], ['redacao', 'Redação', 'redacao']];
@@ -13,11 +15,21 @@ const ICONES_M = ['letras', 'calculadora', 'monitor', 'justica', 'livro', 'capel
 
 // ---------------- cronômetro ----------------
 /*
- * R.foco = { desde, modo, mat, tipo, bloco, alvo (min), feitos (ms de foco já fechados), seg: { ini, acum }, pausado, fase, ciclos, avisou }
- * O tempo sai da hora do relógio, então continua certo com o app fechado ou a tela apagada.
+ * R.foco = { id (vira o id da sessão), desde, modo, mat, tipo, bloco, alvo (min), feitos (ms de foco já fechados), seg: { ini, acum }, pausado, fase, ciclos, avisou,
+ *   ap: aparelho em que a pessoa mexeu por último, apos: id do contador anterior }
+ * O tempo sai da hora do relógio, então continua certo com o app fechado, com a tela apagada ou visto de outro aparelho.
+ * Só o aparelho "ap" toca e grava as trocas de fase. Os outros calculam a mesma coisa e mostram.
  */
-const naFase = f => f.seg.acum + (f.pausado ? 0 : Date.now() - f.seg.ini);
-export const tempoFoco = f => f.feitos + (f.fase === 'foco' ? naFase(f) : 0);
+const naFase = (f, t = agora()) => f.seg.acum + (f.pausado ? 0 : Math.max(0, t - f.seg.ini));
+/** O contador como ele está agora: passa as fases do pomodoro que já terminaram. */
+export function focoAgora(f, t = agora()) {
+  if (!f || f.pausado || f.modo !== 'pomo') return f;
+  let x = f, fim = f.seg.ini + R.cfg.foco * 6e4 - f.seg.acum;
+  if (f.fase === 'foco') { if (t < fim) return f; x = { ...f, feitos: f.feitos + R.cfg.foco * 6e4, ciclos: (f.ciclos || 0) + 1, fase: 'pausa', seg: { ini: fim, acum: 0 } }; }
+  fim = x.seg.ini + R.cfg.pausa * 6e4 - x.seg.acum;
+  return t < fim ? x : { ...x, fase: 'foco', pausado: true, seg: { ini: fim, acum: 0 } };
+}
+export const tempoFoco = (f, t = agora()) => { const x = focoAgora(f, t); return x.feitos + (x.fase === 'foco' ? naFase(x, t) : 0); };
 
 let trava = null;
 async function telaAcesa(liga) {
@@ -41,45 +53,55 @@ function alerta(t, d) {
   if (document.hidden) avisar(t, d, './#/rotina/foco', 'foco');
 }
 
-let relogio = null, aoMudar = null;
+let relogio = null, aoMudar = null, falei = '';
 /** Fecha as fases que terminaram (inclusive com o app fechado) e avisa. */
 async function conferir() {
   const f = R.foco;
   if (!f || f.pausado) return;
-  if (f.modo === 'pomo') {
-    const dur = (f.fase === 'foco' ? R.cfg.foco : R.cfg.pausa) * 6e4;
-    if (naFase(f) < dur) return;
-    if (f.fase === 'foco') { const sobra = naFase(f) - dur; f.feitos += dur; f.ciclos = (f.ciclos || 0) + 1; f.fase = 'pausa'; f.seg = { ini: Date.now() - sobra, acum: 0 }; await salvarFoco(f); alerta('Fim do bloco de foco. Hora da pausa.', `${R.cfg.pausa} min para levantar e beber água.`); if (sobra >= R.cfg.pausa * 6e4) await conferir(); }
-    else { f.fase = 'foco'; f.pausado = true; f.seg = { ini: Date.now(), acum: 0 }; await salvarFoco(f); alerta('A pausa acabou. Vamos voltar?', 'Toque para continuar o foco.'); }
-    aoMudar?.();
-  } else if (f.alvo && !f.avisou && tempoFoco(f) >= f.alvo * 6e4) { f.avisou = true; await salvarFoco(f); alerta('Você bateu o tempo deste bloco.', 'Dá para terminar ou continuar.'); aoMudar?.(); }
+  const n = focoAgora(f), dono = meu(f), bateu = f.modo !== 'pomo' && f.alvo && !f.avisou && tempoFoco(f) >= f.alvo * 6e4;
+  if (n === f && !bateu) return;
+  const [t, d] = bateu ? ['Você bateu o tempo deste bloco.', 'Dá para terminar ou continuar.'] : n.fase === 'pausa' ? ['Fim do bloco de foco. Hora da pausa.', `${R.cfg.pausa} min para levantar e beber água.`] : ['A pausa acabou. Vamos voltar?', 'Toque para continuar o foco.'];
+  if (dono) { await salvarFoco(bateu ? { ...f, avisou: true } : n, { leve: true }); alerta(t, d); }
+  else { const k = `${f.id}${n.ciclos}${n.fase}${bateu}`; if (falei === k) return; falei = k; if (!document.hidden) toast(t, 4200); } // quem toca é o outro aparelho
+  aoMudar?.();
 }
+/** Tempo de foco até agora, para mostrar em outras telas. */
+export const relogioFoco = () => fmtRelogio(tempoFoco(R.foco) / 1000);
 /** Liga o relógio que vigia o foco em qualquer tela (chamado na abertura do app e ao começar). */
 export function retomarFoco() {
   clearInterval(relogio);
   if (!R.foco) { telaAcesa(false); return; }
   telaAcesa(!R.foco.pausado);
   conferir();
-  relogio = setInterval(conferir, 1000);
+  relogio = setInterval(() => { conferir(); for (const e of document.querySelectorAll('[data-foco]')) if (R.foco) e.textContent = relogioFoco(); }, 1000);
 }
 if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if (!document.hidden && R.foco && !R.foco.pausado) { telaAcesa(true); conferir(); } });
 
-async function comecar({ mat, tipo, bloco, alvo, modo }) {
-  await salvarFoco({ desde: Date.now(), modo, mat: mat || null, tipo, bloco: bloco || null, alvo: alvo || 0, feitos: 0, seg: { ini: Date.now(), acum: 0 }, pausado: false, fase: 'foco', ciclos: 0 });
-  if (R.cfg.modoFoco !== modo) await salvarCfg({ modoFoco: modo });
+async function comecar({ mat, tipo, bloco, alvo, modo, lembra = true }) {
+  const t = agora();
+  await salvarFoco({ id: 's-' + uid(), apos: R.focoFim, desde: t, modo, mat: mat || null, tipo, bloco: bloco || null, alvo: alvo || 0, feitos: 0, seg: { ini: t, acum: 0 }, pausado: false, fase: 'foco', ciclos: 0 });
+  if (lembra && R.cfg.modoFoco !== modo) await salvarCfg({ modoFoco: modo });
   retomarFoco(); avisarMenus();
 }
 async function pausar() {
-  const f = R.foco;
-  if (f.pausado) { f.seg.ini = Date.now(); f.pausado = false; } else { f.seg.acum = naFase(f); f.pausado = true; }
+  const x = focoAgora(R.foco), t = agora(), f = x.pausado ? { ...x, seg: { ...x.seg, ini: t }, pausado: false } : { ...x, seg: { ini: t, acum: naFase(x, t) }, pausado: true };
   await salvarFoco(f); telaAcesa(!f.pausado);
+}
+/** Começou outro contador em outro aparelho enquanto este corria aqui sem internet: o tempo daqui vira uma sessão, para não se perder. */
+export async function focoTrocado(antes) {
+  const f = R.foco;
+  if (!antes || !f || !meu(antes) || f.id === antes.id || f.apos === antes.id || R.sessoes.some(s => s.id === antes.id)) return;
+  const fim = Math.max(antes.desde, f.desde), min = Math.round(tempoFoco(antes, fim) / 6e4);
+  if (min < 1) return;
+  await salvarSessao({ id: antes.id, data: iso(new Date(antes.desde)), ini: antes.desde, fim, min, mat: antes.mat, tipo: antes.tipo, q: 0, c: 0, bloco: antes.bloco, nota: '' });
+  toast(`O contador que corria aqui virou uma sessão de ${durTxt(min)}.`, 4200);
 }
 
 // ---------------- registro ----------------
 const campoMat = (id, v) => `<label class="campo"><span>Matéria</span><select id="${id}"><option value="">Mista ou sem matéria</option>${R.materias.map(m => `<option value="${m.id}" ${m.id === v ? 'selected' : ''}>${esc(m.n)}</option>`).join('')}</select></label>`;
 
 /** Folha de registro: ao terminar o cronômetro, à mão ou para corrigir uma sessão. */
-export function registrarEstudo({ s = null, min = 0, mat = null, tipo = 'questoes', bloco = null, data = iso(), ini = null, titulo, depois = () => {}, aoSalvar = null }) {
+export function registrarEstudo({ s = null, id = null, min = 0, mat = null, tipo = 'questoes', bloco = null, data = iso(), ini = null, titulo, depois = () => {}, aoSalvar = null }) {
   const x = s || { data, mat, tipo, bloco, min: Math.round(min) }, bl = !s && x.bloco ? K.blocosDoDia(x.data).find(b => b.id === x.bloco) : null;
   const f = folha(`<h3 class="ft">${titulo || (s ? 'Corrigir sessão' : 'Registrar estudo')}</h3>
     <div class="lin2"><label class="campo"><span>Tempo (min)</span><input id="rgM" inputmode="numeric" value="${x.min || ''}" placeholder="60"></label><label class="campo"><span>Dia</span><input type="date" id="rgD" value="${x.data}" max="${iso()}"></label></div>
@@ -102,7 +124,7 @@ export function registrarEstudo({ s = null, min = 0, mat = null, tipo = 'questoe
     if (c > q) { toast('Os acertos não podem passar das questões.'); return; }
     const dia = $('#rgD', f.el).value || x.data, d0 = deIso(dia), t0 = s && s.data === dia ? s.ini : ini ?? d0.setHours(12, 0, 0, 0);
     const antes = K.avaliarDia(dia).estado;
-    await salvarSessao({ ...(s || {}), data: dia, ini: t0, fim: t0 + m * 6e4, min: m, mat: $('#rgT', f.el).value || null, tipo: valorSeg(f.el, 'tipo') || 'questoes', q, c, bloco: dia === x.data ? x.bloco || null : null, nota: $('#rgN', f.el).value.trim() });
+    await salvarSessao({ ...(s || { id }), data: dia, ini: t0, fim: t0 + m * 6e4, min: m, mat: $('#rgT', f.el).value || null, tipo: valorSeg(f.el, 'tipo') || 'questoes', q, c, bloco: dia === x.data ? x.bloco || null : null, nota: $('#rgN', f.el).value.trim() });
     if (bl && $('#rgB', f.el).checked && dia === x.data && !K.blocoFeito(bl, dia)) { const d = copiaDia(dia); d.b[bl.id] = 1; await gravarDia(d); }
     else if (antes !== 'x' && K.avaliarDia(dia).estado === 'x') toast(`Dia cumprido: X no calendário. ${K.correnteDias().n > 1 ? K.correnteDias().n + ' dias na corrente.' : ''}`, 3200);
     await aoSalvar?.();
@@ -122,13 +144,14 @@ export function telaFoco(main) {
   const anelG = (pct, cor) => { const r = 116, c = 2 * Math.PI * r; return `<svg viewBox="0 0 250 250" aria-hidden="true"><circle cx="125" cy="125" r="${r}"/><circle class="p" cx="125" cy="125" r="${r}" style="stroke:${cor}" stroke-dasharray="${(c * Math.min(1, pct)).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 125 125)"/></svg>`; };
 
   const desenhar = () => {
-    const f = R.foco, hj = iso(), e = K.estudoDia(hj);
+    const f = focoAgora(R.foco), hj = iso(), e = K.estudoDia(hj);
     if (f) {
       const m = matDe(f.mat), cor = f.fase === 'pausa' ? 'var(--ok)' : m?.cor || 'var(--acc)', b = f.bloco && K.blocosDoDia(iso(new Date(f.desde))).find(x => x.id === f.bloco);
       main.innerHTML = `<div class="pag foco-on"><header class="topo"><h1>${f.fase === 'pausa' ? 'Pausa' : f.pausado ? 'Pausado' : 'Em foco'}</h1></header>
         <div class="fc-r" id="fcR">${anelG(0, cor)}<div><small>${esc(m?.n || 'Estudo')}</small><b id="fcT">0:00</b><small id="fcS"></small></div></div>
         <p class="centro mut">${tipoN(f.tipo)}${b ? ` · bloco das ${b.ini != null ? hm(b.ini) : 'qualquer hora'}` : ''}${f.modo === 'pomo' ? ` · ${f.ciclos} ${f.ciclos === 1 ? 'ciclo' : 'ciclos'}` : ''}</p>
         <div class="lin2"><button class="btn s" data-a="pausar">${ico(f.pausado ? 'play' : 'pausa')} ${f.pausado ? 'Continuar' : 'Pausar'}</button><button class="btn p" data-a="terminar">${ico('check')} Terminar</button></div>
+        ${meu(f) ? '' : `<p class="centro mut peq">Quem avisa o fim é o outro aparelho. Se mexer aqui, passa a ser este.</p>`}
         ${f.fase === 'pausa' ? `<button class="btn s" data-a="pular">${ico('play')} Voltar ao foco agora</button>` : ''}
         <button class="btn perigo-s" data-a="descartar">Descartar</button>
         <div class="card dica">${ico('semcelular')}<p>Deixe o celular longe ou virado para baixo. O tempo continua contando com a tela apagada.</p></div></div>`;
@@ -154,7 +177,7 @@ export function telaFoco(main) {
       ${R.sessoes.length > ss.length ? `<button class="btn s" data-a="hist">${ico('lista')} Todas as sessões</button>` : ''}</div>`;
   };
   const pulso = () => {
-    const f = R.foco, t = $('#fcT', main);
+    const f = focoAgora(R.foco), t = $('#fcT', main);
     if (!f || !t) return;
     const pomo = f.modo === 'pomo', dur = pomo ? (f.fase === 'foco' ? R.cfg.foco : R.cfg.pausa) * 6e4 : f.alvo * 6e4, x = pomo ? naFase(f) : tempoFoco(f);
     t.textContent = fmtRelogio((pomo ? Math.max(0, dur - x) : x) / 1000);
@@ -162,7 +185,11 @@ export function telaFoco(main) {
     const c = $('#fcR .p', main), tam = 2 * Math.PI * 116; c.setAttribute('stroke-dasharray', `${(tam * Math.min(1, dur ? x / dur : (x / 36e5) % 1)).toFixed(1)} ${tam.toFixed(1)}`);
   };
   desenhar();
+  // veio de um aviso ("Começar agora") ou de "dez minutos agora": já entra contando
+  const p = parametros(), ja = Math.min(240, +p.get('min') || 0) || (p.has('ja') ? bl?.dur || 25 : 0);
+  if (ja > 0) { history.replaceState(null, '', '#/rotina/foco'); if (!R.foco) comecar({ mat, tipo, bloco: bl?.id, alvo: ja, modo: 'livre', lembra: false }).then(desenhar); }
   aoMudar = () => { if (!temFolha()) desenhar(); };
+  aoAtualizar(() => { if (!semBloco) bl = blocoSugerido(); desenhar(); });
   const t = setInterval(pulso, 500);
 
   main.onclick = async e => {
@@ -179,13 +206,13 @@ export function telaFoco(main) {
     if (a === 'prova') editarProva(desenhar);
     if (a === 'hist') historico(desenhar);
     if (a === 'pausar') { await pausar(); desenhar(); }
-    if (a === 'pular') { const f = R.foco; f.fase = 'foco'; f.pausado = false; f.seg = { ini: Date.now(), acum: 0 }; await salvarFoco(f); desenhar(); }
+    if (a === 'pular') { await salvarFoco({ ...focoAgora(R.foco), fase: 'foco', pausado: false, seg: { ini: agora(), acum: 0 } }); retomarFoco(); desenhar(); }
     if (a === 'descartar') { if (await confirmar('Descartar este tempo?', { ok: 'Descartar', perigo: true, detalhe: 'Nada é registrado.' })) { await salvarFoco(null); retomarFoco(); avisarMenus(); desenhar(); } }
     if (a === 'terminar') {
       const f = R.foco, min = tempoFoco(f) / 6e4;
       if (min < 1) { if (await confirmar('Menos de 1 minuto. Descartar?', { ok: 'Descartar', perigo: true })) { await salvarFoco(null); retomarFoco(); avisarMenus(); desenhar(); } return; }
-      if (!f.pausado) { await pausar(); desenhar(); }
-      registrarEstudo({ titulo: 'Como foi?', min, mat: f.mat, tipo: f.tipo, bloco: f.bloco, data: iso(new Date(f.desde)), ini: f.desde, depois: () => { bl = blocoSugerido(); semBloco = false; if (bl) { mat = K.materiaDoBloco(bl); tipo = bl.tipo || tipo; } desenhar(); }, aoSalvar: async () => { await salvarFoco(null); retomarFoco(); avisarMenus(); } });
+      if (!focoAgora(f).pausado) { await pausar(); desenhar(); }
+      registrarEstudo({ titulo: 'Como foi?', id: f.id, min, mat: f.mat, tipo: f.tipo, bloco: f.bloco, data: iso(new Date(f.desde)), ini: f.desde, depois: () => { bl = blocoSugerido(); semBloco = false; if (bl) { mat = K.materiaDoBloco(bl); tipo = bl.tipo || tipo; } desenhar(); }, aoSalvar: async () => { await salvarFoco(null); retomarFoco(); avisarMenus(); } });
     }
   };
   return () => { clearInterval(t); aoMudar = null; };

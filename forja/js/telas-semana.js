@@ -1,6 +1,6 @@
 /* Rotina › Semana: os blocos de segunda a domingo em uma grade de horas (time blocking). Segure e arraste para mudar. */
 import { iso, somaDias, deIso } from './calc.js';
-import { $, esc, ico, toastAcao, escolher, parametros, temFolha } from './ui.js';
+import { $, esc, ico, toastAcao, escolher, parametros, temFolha, aoAtualizar } from './ui.js';
 import { R, salvarBloco, apagarBloco, passarMarcas } from './rotina-estado.js';
 import * as K from './rotina-calc.js';
 import { folhaBloco, editarBloco, aplicarMudanca } from './telas-rotina.js';
@@ -36,6 +36,7 @@ export function telaSemana(main) {
     if (rolar) { const alvo = Math.max(0, $('.gs', main).offsetTop + (Math.min(...com.map(b => b.ini), 1440) - h0) * PX - 160); if (alvo > 40 && K.segunda(hj) === seg && min > h0 + 360) scrollTo(0, Math.max(0, $('.gs', main).offsetTop + (min - h0) * PX - innerHeight / 2)); }
   };
   desenhar(true);
+  aoAtualizar(() => desenhar());
 
   // ---- arrastar ----
   let arr = null, espera = null, ignorar = false;

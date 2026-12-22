@@ -2,6 +2,7 @@
 import * as DB from './db.js';
 import { iso } from './calc.js';
 import { uid } from './estado.js';
+import { aparelho } from './sincronia.js';
 
 export const CFG_PADRAO = {
   inicio: null,          // primeiro dia de uso: antes dele nenhum dia conta como falha
@@ -12,7 +13,9 @@ export const CFG_PADRAO = {
   foco: 50, pausa: 10,   // minutos do pomodoro
   modoFoco: 'livre',     // livre | pomo
   telaLigada: false, som: true,
-  avisos: false, antes: 5
+  avisos: false, antes: 5,
+  // mensagens do caminho: on (notificações), norte (o que a pessoa quer), quando chegam, assuntos desligados, frases próprias e frases escondidas
+  msg: { on: false, push: false, visto: false, norte: '', acordar: true, dormir: true, cobra: true, n: 4, horas: [], de: 420, ate: 1320, sem: [], minhas: [], ocultas: [] }
 };
 
 /** Tipos de dia. "falta" diz o que o dia pede; quem define o que aparece são os blocos e hábitos. */
@@ -40,7 +43,7 @@ export const CATS = {
 };
 
 export const R = {
-  cfg: { ...CFG_PADRAO }, habitos: [], blocos: [], dias: {}, sessoes: [], tarefas: [], revisoes: {}, materias: [], foco: null
+  cfg: { ...CFG_PADRAO }, habitos: [], blocos: [], dias: {}, sessoes: [], tarefas: [], revisoes: {}, materias: [], foco: null, focoFim: '' // focoFim: o último contador que já terminou
 };
 
 // ---------- memória de contas: limpa a cada mudança ----------
@@ -48,22 +51,27 @@ let memo = new Map();
 export const lembrar = (chave, fn) => { if (!memo.has(chave)) memo.set(chave, fn()); return memo.get(chave); };
 export const esquecer = () => { memo = new Map(); };
 
-export async function carregarRotina() {
+/** Lê tudo do banco e devolve a função que troca a memória de uma vez só. */
+export async function lerRotina() {
   const [cfg, habitos, blocos, dias, sessoes, tarefas, revisoes, materias, foco] = await Promise.all([
     DB.kvLer('r_cfg'), DB.todos('r_habitos'), DB.todos('r_blocos'), DB.todos('r_dias'), DB.todos('r_sessoes'),
     DB.todos('r_tarefas'), DB.todos('r_revisoes'), DB.kvLer('r_materias'), DB.kvLer('r_foco')
   ]);
-  R.cfg = { ...CFG_PADRAO, ...(cfg || {}) };
-  R.habitos = (habitos || []).sort((a, b) => (a.ordem ?? 99) - (b.ordem ?? 99));
-  R.blocos = blocos || [];
-  R.dias = Object.fromEntries((dias || []).map(d => [d.id, d]));
-  R.sessoes = (sessoes || []).sort((a, b) => a.ini - b.ini);
-  R.tarefas = tarefas || [];
-  R.revisoes = Object.fromEntries((revisoes || []).map(r => [r.id, r]));
-  R.materias = materias || [];
-  R.foco = foco || null;
-  esquecer();
+  return () => {
+    R.cfg = { ...CFG_PADRAO, ...(cfg || {}), msg: { ...CFG_PADRAO.msg, ...(cfg?.msg || {}) } };
+    R.habitos = (habitos || []).sort((a, b) => (a.ordem ?? 99) - (b.ordem ?? 99));
+    R.blocos = blocos || [];
+    R.dias = Object.fromEntries((dias || []).map(d => [d.id, d]));
+    R.sessoes = (sessoes || []).sort((a, b) => a.ini - b.ini);
+    R.tarefas = tarefas || [];
+    R.revisoes = Object.fromEntries((revisoes || []).map(r => [r.id, r]));
+    R.materias = materias || [];
+    R.foco = foco?.seg ? foco : null;
+    R.focoFim = foco?.fim ?? foco?.apos ?? '';
+    esquecer();
+  };
 }
+export const carregarRotina = async () => (await lerRotina())();
 
 export const temRotina = () => R.habitos.length + R.blocos.length > 0;
 
@@ -152,5 +160,12 @@ export async function apagarTarefa(id) { R.tarefas = R.tarefas.filter(t => t.id 
 
 export async function salvarRevisao(r) { R.revisoes[r.id] = r; esquecer(); await DB.salvar('r_revisoes', r); }
 
-/** Cronômetro de foco em andamento: fica no banco para sobreviver se o app fechar. */
-export async function salvarFoco(f) { R.foco = f; await (f ? DB.kvSalvar('r_foco', f) : DB.kvApagar('r_foco')); }
+/**
+ * Cronômetro de foco em andamento: fica no banco para sobreviver se o app fechar. Terminado, sobra { fim: id }, para os outros
+ * aparelhos saberem qual acabou. leve: troca de fase automática, que nunca passa por cima de um toque da pessoa.
+ */
+export async function salvarFoco(f, op) {
+  if (!f && R.foco) R.focoFim = R.foco.id;
+  R.foco = f && (op?.leve ? f : { ...f, ap: aparelho() });
+  await DB.kvSalvar('r_foco', R.foco || { fim: R.focoFim }, op);
+}
