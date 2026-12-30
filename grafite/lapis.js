@@ -71,7 +71,8 @@ float borda=clamp(.5-d,0.,1.);if(borda<=0.)discard;
 float h=texture(uGrao,gl_FragCoord.xy/${LADO}.).r;
 if(uModo==2){float e=borda*vB.z*(.42+.58*h);o=vec4(0.,0.,0.,e);return;}
 float carga=vB.y*(1.-.34*k0*k0);
-float mac=uMacio;if(r.x>7.){mac*=1.35;float w=vL.y*.9,i=floor(w),f=fract(w);carga*=1.-.16*mix(hh(i+vB.w),hh(i+1.+vB.w),f);} // riscos da mina deitada
+float lado=smoothstep(1.6,3.2,r.x/r.y),mac=uMacio*mix(1.3,4.2,lado); // de lado, o grafite também chega aos vales e deixa riscos da mina
+if(lado>0.){float w=vL.y*.6,i=floor(w),f=fract(w);carga*=1.-.6*lado*mix(hh(i+vB.w),hh(i+1.+vB.w),f);}
 float toca=smoothstep(1.-carga-mac,1.-carga+mac,h);
 float dep=borda*toca*vB.z;if(dep<.003)discard;
 o=uModo==1?vec4(1.-uK*dep,1.):vec4(uK*dep,dep);}`;
