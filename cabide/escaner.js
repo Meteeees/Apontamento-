@@ -127,7 +127,7 @@ Se a foto for só da etiqueta, ou se não houver roupa nela, "pecas" fica [].`;
     return o;
   }
   async function recortar(c) {
-    c = reduzir(c, 720);
+    c = reduzir(c, 960);
     let m = await mascaraIA(c), area = m ? semIlhas(m) : 0;
     if (!m || area < .03) { m = mascaraBorda(c); area = semIlhas(m); if (area > .93) area = 0; }
     if (area < .03) return null;
@@ -181,8 +181,8 @@ Se a foto for só da etiqueta, ou se não houver roupa nela, "pecas" fica [].`;
     const x0 = Math.max(0, a - fx) * foto.width, y0 = Math.max(0, b - fy) * foto.height, x1 = Math.min(1, c + fx) * foto.width, y1 = Math.min(1, d + fy) * foto.height;
     const o = tela(x1 - x0, y1 - y0); cx(o).drawImage(foto, -x0, -y0); return o;
   }
-  async function figura(c, recorte) { // imagem final guardada: até 640 px, com fundo transparente quando há recorte
-    c = reduzir(c, 640);
+  async function figura(c, recorte) { // imagem final guardada: até 900 px, para a estampa sair nítida no modelo, com fundo transparente quando há recorte
+    c = reduzir(c, 900);
     let b = await blobDe(c, 'image/webp', .86);
     if (b.type !== 'image/webp' && !recorte) b = await blobDe(c, 'image/jpeg', .85);
     return { blob: b, url: URL.createObjectURL(b), ar: +(c.width / c.height).toFixed(3) };

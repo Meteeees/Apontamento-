@@ -54,17 +54,5 @@
     const corpo = t.par ? `<g transform="translate(16 0) scale(.94)">${um}<path d="${t.f}" fill="#000" fill-opacity=".16"/></g><g transform="translate(0 ${h - 64 > 0 ? 10 : 6})">${um}</g>` : um;
     return `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="${pos} meet" aria-hidden="true"><defs><clipPath id="${id}c"><path d="${t.f}"/></clipPath>${pad}</defs>${corpo}</svg>`;
   }
-  const LARGO = { justa: .91, reta: 1, larga: 1.1, oversized: 1.2 };
-  // Molde para o modelo 3D: só a forma e os detalhes, sem sombra nem contorno, e um pé só do par. Devolve um <img> pronto.
-  async function molde(p) {
-    const t = forma(p), par = t.par; t.par = 0; const caixa = document.createElement('div'); try { caixa.innerHTML = desenho(p); } finally { t.par = par; }
-    const v = caixa.firstChild, k = 520 / Math.max(...t.v);
-    v.querySelectorAll('[stroke="#fff"][stroke-opacity=".34"]').forEach(e => e.remove());
-    v.querySelector(':scope > [clip-path]')?.remove(); v.querySelector(':scope > [stroke="#1d1428"]')?.remove();
-    v.querySelectorAll('[stroke-opacity=".28"]').forEach(e => e.setAttribute('stroke-opacity', '.4'));
-    v.setAttribute('width', Math.round(t.v[0] * k)); v.setAttribute('height', Math.round(t.v[1] * k));
-    const img = new Image(); img.src = 'data:image/svg+xml,' + encodeURIComponent(new XMLSerializer().serializeToString(v)); await img.decode();
-    return { img, prop: t.v[0] / t.v[1] * (TIPO[p.tipo]?.vaga === 'acc' || TIPO[p.tipo]?.vaga === 'pes' ? 1 : LARGO[p.ficha?.modelagem] || 1), par: !!par };
-  }
-  Object.assign(window, { desenho, molde });
+  window.desenho = desenho;
 }

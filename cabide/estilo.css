@@ -54,7 +54,9 @@ nav a[aria-current]{color:var(--texto);background:var(--ameixa)}
 .palco .t img{object-position:50% 0}.palco .b img{object-position:50% 100%}
 .palco .peca:focus-visible{outline-color:var(--sobre-ouro);border-radius:6px}
 img.montando{opacity:0}
-.palco .peca canvas{position:absolute;pointer-events:none}
+.boneco>canvas{position:absolute;inset:0;width:100%;height:100%;opacity:0;transition:opacity .25s}.palco[data-ok] .boneco>canvas{opacity:1}
+.palco[data-palco] .peca{pointer-events:none}.palco[data-palco]:not([data-ok]) .peca,.palco.gira .peca{visibility:hidden}
+.vestindo{position:absolute;inset:0;margin:auto;height:1.4em;text-align:center;color:var(--sobre-ouro);font-weight:500;pointer-events:none}.palco[data-ok] .vestindo,canvas[data-ok]+.vestindo{display:none}
 img.crua{border-radius:6px}
 .presa{position:absolute;right:2px;top:2px;width:26px;height:26px;border-radius:50%;background:var(--sobre-ouro);color:var(--ouro);display:grid;place-items:center}
 .presa .ic{width:15px;height:15px}
