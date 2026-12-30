@@ -78,6 +78,9 @@ const ESTILOS = [
   { id: 'casual', nome: 'Casual' }, { id: 'street', nome: 'Street' }, { id: 'esportivo', nome: 'Esportivo' },
   { id: 'classico', nome: 'Clássico' }, { id: 'social', nome: 'Social' }, { id: 'praia', nome: 'Praia' }, { id: 'noite', nome: 'Noite' },
 ];
+const MODELAGENS = [{ id: 'justa', nome: 'Justa' }, { id: 'reta', nome: 'Reta' }, { id: 'larga', nome: 'Larga' }, { id: 'oversized', nome: 'Oversized' }];
+const MANGAS = [{ id: 'sem', nome: 'Sem manga' }, { id: 'curta', nome: 'Curta' }, { id: 'media', nome: 'Três quartos' }, { id: 'longa', nome: 'Longa' }];
+const LOJAS = ['Adidas', 'Aramis', 'C&A', 'Calvin Klein', 'Centauro', 'Converse', 'Dafiti', 'Decathlon', 'Fila', 'Havaianas', 'Hering', 'Insider', 'Lacoste', "Levi's", 'Marisa', 'Mizuno', 'Netshoes', 'New Balance', 'Nike', 'Olympikus', 'Osklen', 'Pernambucanas', 'Polo Wear', 'Puma', 'Renner', 'Reserva', 'Riachuelo', 'Shein', 'Tommy Hilfiger', 'Vans', 'Youcom', 'Zara'];
 const FORMAIS = ['Treino', 'Casual', 'Arrumado', 'Social', 'Gala'];
 const CALORES = ['Leve', 'Média', 'Quente'];
 

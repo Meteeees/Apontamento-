@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Cabide</title>
-<meta name="claude:search" content="Guarda-roupa digital: a pessoa fotografa as roupas, o app recorta cada peça, reconhece tipo, cor e estilo e monta o melhor look para o momento e o clima. Tela roxa de noite com detalhes dourados e um palco lilás onde as peças aparecem montadas. Também chamado de montador de looks, closet virtual ou stylist de roupas.">
+<meta name="claude:search" content="Guarda-roupa digital: a pessoa fotografa as roupas, o app recorta cada peça, reconhece tipo, cor e estilo, transforma em modelo 3D pixelado, identifica o produto pelo código da loja e monta o melhor look para o momento e o clima. Tela roxa de noite com detalhes dourados e um palco lilás onde as peças aparecem montadas. Também chamado de montador de looks, closet virtual ou stylist de roupas.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Goldman:wght@400;700&display=swap">
@@ -36,6 +36,7 @@
         <span id="conta" class="conta" aria-live="polite"></span>
         <div class="passo" id="passo">
           <button class="redondo" id="ant" aria-label="Look anterior"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>
+          <button class="redondo" id="girar" aria-label="Girar look" title="Girar look"></button>
           <button class="redondo" id="prox" aria-label="Próximo look"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
         </div>
       </div>
@@ -57,13 +58,13 @@
       <div id="visor" class="visor" aria-hidden="true"></div>
       <div class="escaner-texto">
         <h1>Fotografe suas roupas</h1>
-        <p>O app recorta a peça, reconhece o tipo e lê as cores. Pode ter mais de uma na mesma foto.</p>
+        <p>O app recorta a peça, reconhece o tipo e as cores e monta o modelo 3D. Pode ter mais de uma na mesma foto.</p>
         <div class="acoes">
           <label class="btn chanfro" id="b-camera"><input type="file" id="camera" accept="image/*" capture="environment">Tirar foto</label>
           <label class="btn"><input type="file" id="galeria" accept="image/*" multiple>Escolher da galeria</label>
-          <button class="btn liso" data-a="manual">Cadastrar sem foto</button>
+          <button class="btn liso" data-a="manual">Cadastrar pelo código da loja</button>
         </div>
-        <ul class="dicas"><li>Estique a peça na cama ou no chão, inteira na foto.</li><li>Use fundo de uma cor só e luz do dia, sem flash.</li><li>Fotografe os dois pés do calçado juntos, de lado.</li></ul>
+        <ul class="dicas"><li>Estique a peça na cama ou no chão, inteira na foto.</li><li>Use fundo de uma cor só e luz do dia, sem flash.</li><li>Fotografe os dois pés do calçado juntos, de lado.</li><li>Se tiver a etiqueta, fotografe também: o código ajuda a achar a peça na loja.</li></ul>
       </div>
     </div>
     <div id="fila"></div>
@@ -79,13 +80,16 @@
   <section id="v-salvos" hidden><div id="salvos"></div></section>
 </main>
 
+<datalist id="lojas"></datalist>
 <dialog id="folha" aria-labelledby="folha-t"><div id="folha-c"></div></dialog>
 <div id="aviso" role="status"></div>
 
 <script src="dados.js"></script>
 <script src="motor.js"></script>
 <script src="desenho.js"></script>
+<script src="modelo3d.js"></script>
 <script src="escaner.js"></script>
+<script src="loja.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

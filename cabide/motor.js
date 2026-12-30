@@ -118,6 +118,14 @@
     return { nota: .55 * a + .45 * s, amplitude: r, comum: comum && comum[1] === ps.length ? comum[0] : null };
   }
 
+  // Volume: larga de um lado e reta do outro equilibra; larga nos dois só cabe em momento solto.
+  function verVolume(l, m) {
+    const a = (l.cima || l.camada)?.ficha?.modelagem, b = l.baixo?.ficha?.modelagem, larga = v => v === 'larga' || v === 'oversized'; if (!a || !b) return { soma: 0 };
+    if (larga(a) && larga(b)) return m.formal[0] >= 2.5 ? { soma: -.03 } : { soma: 0 };
+    if (larga(a)) return { soma: .02, motivo: 'Larga em cima e mais reta embaixo: o volume fica equilibrado.' };
+    return larga(b) ? { soma: .02, motivo: 'Mais justa em cima e larga embaixo: o volume fica equilibrado.' } : { soma: 0 };
+  }
+
   function notaMomento(p, m) {
     const [a, b] = m.formal, fora = p.formal < a ? a - p.formal : p.formal > b ? p.formal - b : 0;
     const est = p.estilos.length ? Math.max(...p.estilos.map(e => m.estilo[e] ?? .5)) : .5;
@@ -171,7 +179,7 @@
   function pontuar(l, ctx) {
     const m = D.MOMENTO[ctx.momento] || D.MOMENTO.dia;
     const cor = verCor(l), est = verEstilo(l), mom = verMomento(l, m), cli = m.quer && l.camada?.tipo === m.quer && ctx.clima === 'calor' ? verClima({ ...l, camada: null }, 'calor', ctx.chuva) * .92 : verClima(l, ctx.clima, ctx.chuva), rod = verRodizio(l, ctx.hoje);
-    let t = .36 * cor.nota + .24 * mom + .18 * est.nota + .15 * cli + .07 * rod;
+    let t = .36 * cor.nota + .24 * mom + .18 * est.nota + .15 * cli + .07 * rod + verVolume(l, m).soma;
     if (mom < .45) t -= (.45 - mom) * .45;
     if (cli < .4) t -= (.4 - cli) * .35;
     t += gosto(l, ctx.gosto);
@@ -185,6 +193,7 @@
     if (pior[0] < .45) r.push(`${pior[1].nome} foge um pouco do que ${m.nome.toLowerCase()} pede, mas é o que você tem de mais perto.`);
     else if (l._est.comum && l._est.amplitude <= 1.5) r.push(`Todas as peças têm o mesmo ar ${estilo[l._est.comum]}.`);
     else if (l._est.amplitude > 2) r.push('Mistura peça arrumada com peça solta: ousado, mas pode funcionar.');
+    const vol = verVolume(l, m); if (vol.motivo) r.push(vol.motivo);
     if (l.partes.clima < .5) r.push({ calor: 'Pode esquentar com esse calor.', ameno: 'Fica no limite para o clima ameno.', frio: 'Pode faltar agasalho para o frio.' }[ctx.clima]);
     const velha = pecasDe(l).filter(grande).map(p => [diasDesde(p.ultimo, ctx.hoje), p]).filter(x => x[0] !== null && x[0] >= 21).sort((a, b) => b[0] - a[0])[0];
     if (velha) r.push(`Faz ${velha[0]} dias que você não usa ${artigo(velha[1])} ${min(velha[1].nome)}.`);

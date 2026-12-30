@@ -56,3 +56,10 @@ test('300 peças em menos de 1,5 s', () => {
   const t = Date.now(); M.montar(g, ctx('dia', 'ameno')); const d = Date.now() - t; console.log(d + ' ms'); assert(d < 1500);
 });
 test('cor mais perto acerta as próprias cores', () => { for (const c of D.CORES) assert.equal(M.corMaisPerto(M.lab(c.hex)).id, c.id); });
+
+test('volume: larga com reta equilibra, larga com larga perde ponto no trabalho', () => {
+  const p = (id, m) => ({ ...D.EXEMPLOS.find(x => x.id === 'ex-' + id), ficha: { modelagem: m } }), c = momento => ({ momento, clima: 'ameno', hoje: '2026-12-30' });
+  const nota = (a, b, m) => M.pontuar({ cima: p(4, a), baixo: D.EXEMPLOS.filter(x => x.tipo === 'calca').map(x => ({ ...x, ficha: { modelagem: b } }))[0], acc: [] }, c(m));
+  assert(nota('larga', 'reta', 'trabalho').total > nota('reta', 'reta', 'trabalho').total - 1e-9); assert(nota('oversized', 'larga', 'trabalho').total < nota('reta', 'reta', 'trabalho').total);
+  assert(M.motivos(nota('larga', 'reta', 'trabalho'), c('trabalho')).some(x => /volume/.test(x))); assert(!M.motivos(nota('reta', 'reta', 'trabalho'), c('trabalho')).some(x => /volume/.test(x)));
+});

@@ -9,10 +9,11 @@
   const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
   const IC = {
     x: '<path d="M6 6l12 12M18 6 6 18"/>', fixo: '<path d="M7 11V8a5 5 0 0 1 10 0v3M5 11h14v9H5Z"/>', mais: '<path d="M12 5v14M5 12h14"/>',
+    girar: '<path d="M20 12a8 3.500 0 1 1-3-2.700M20 6v4h-4"/>',
     chuva: '<path d="M7 14a4 4 0 1 1 1-7.900A5 5 0 0 1 17.500 8 3 3 0 0 1 17 14ZM8 17l-1 3M12 17l-1 3M16 17l-1 3"/>',
   };
   const ic = n => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${IC[n]}</svg>`;
-  const S = { aba: 'look', momento: 'dia', clima: 'calor', chuva: false, pecas: [], looks: {}, gosto: {}, lista: [], i: 0, fixas: [], pronto: false, semBanco: false, fila: [], vaga: 'todas', claude: null, ideias: [] };
+  const S = { aba: 'look', momento: 'dia', clima: 'calor', chuva: false, pecas: [], looks: {}, gosto: {}, lista: [], i: 0, fixas: [], pronto: false, semBanco: false, fila: [], vaga: 'todas', claude: null, busca: false };
   try { const g = JSON.parse(localStorage.getItem('cabide:v1') || '{}'); if (MOMENTO[g.momento]) S.momento = g.momento; if (CLIMAS.some(c => c.id === g.clima)) S.clima = g.clima; S.chuva = !!g.chuva; } catch {}
   const lembrar = () => { try { localStorage.setItem('cabide:v1', JSON.stringify({ momento: S.momento, clima: S.clima, chuva: S.chuva })); } catch {} };
   const exemplo = () => S.pronto && !S.pecas.length;
@@ -38,7 +39,7 @@
     const p = (B.vez[c] || Promise.resolve()).catch(() => {}).then(faz); B.vez[c] = p;
     try { await p; } catch (e) { avisar(FALHA[e?.code] || 'Não salvou: a conexão falhou. Tente de novo.'); throw e; }
   }
-  const CAMPOS = ['nome', 'tipo', 'cores', 'estampa', 'formal', 'calor', 'estilos', 'foto', 'modo', 'ar', 'lavando', 'usos', 'ultimo', 'criado'];
+  const CAMPOS = ['nome', 'tipo', 'cores', 'estampa', 'formal', 'calor', 'estilos', 'foto', 'modo', 'ar', 'visual', 'ficha', 'lavando', 'usos', 'ultimo', 'criado'];
   const corpoPeca = p => Object.fromEntries(CAMPOS.filter(k => p[k] !== undefined && p[k] !== null).map(k => [k, p[k]]));
   function porPeca(p) { const i = S.pecas.findIndex(x => x.id === p.id); if (i < 0) S.pecas = [p, ...S.pecas]; else S.pecas = S.pecas.map(x => x.id === p.id ? p : x); mudou(); return gravar('pecas', p.id, corpoPeca(p)); }
   const novoId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -57,16 +58,64 @@
     S.i = 0; desenharFiltros(); desenharLook();
   }
 
-  // ---------- figuras ----------
-  const lugarImg = { xMidYMin: 't', xMidYMax: 'b' };
-  function fig(p, pos = 'xMidYMid') {
-    const u = p.url || urls[p.id] || (/^[\w-]+$/.test(p.foto || '') ? '/_blob/' + p.foto : '');
-    return u ? `<img src="${esc(u)}" alt="" draggable="false" data-img="${esc(p.id)}" data-pos="${pos}"${p.modo === 'foto' ? ' class="crua"' : ''}>` : desenho(p, pos);
+  // ---------- figuras: modelo 3D de cada peça ----------
+  const VAZIO = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', parado = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
+  const fonteFoto = p => p.url || urls[p.id] || (/^[\w-]+$/.test(p.foto || '') ? '/_blob/' + p.foto : '');
+  const recortada = p => !!fonteFoto(p) && p.modo !== 'foto';
+  // foto3d: modelo feito com a foto; padrao: modelo do tipo, pintado com as cores; foto: a própria foto
+  const aparencia = p => p.visual === 'foto' && fonteFoto(p) ? 'foto' : p.visual !== 'padrao' && recortada(p) ? 'foto3d' : 'padrao';
+  const abrirImg = async u => { const i = new Image(); i.src = u; await i.decode(); return i; };
+  const M3 = new Map(), fila3d = new Set(); let n3d = 0, andando = false;
+  function reg3d(p) {
+    const j = aparencia(p), k = [j, p.tipo, p.estampa, p.cores.map(c => c.hex), ...(j === 'foto3d' ? [fonteFoto(p)] : [p.ficha?.modelagem, p.ficha?.manga])].join('|');
+    let r = M3.get(k); if (r) return r;
+    if (M3.size > 300) for (const [c, v] of M3) { if (M3.size <= 240) break; if (v.url && !$(`img[data-m3="${v.n}"]`)) { URL.revokeObjectURL(v.url); M3.delete(c); } }
+    r = { n: ++n3d, k, foto: j === 'foto3d' ? fonteFoto(p) : '', p: { tipo: p.tipo || 'camiseta', estampa: p.estampa, cores: p.cores.map(c => ({ ...c })), ficha: p.ficha } }; M3.set(k, r); return r;
   }
-  document.addEventListener('error', e => { // foto que não abre vira desenho
+  const fazer3d = r => r.feito ||= (async () => {
+    const op = { tipo: r.p.tipo, estampa: r.p.estampa, cor: r.p.cores[0]?.hex }; let m = null;
+    if (r.foto) try { m = Modelo3D.criar(await abrirImg(r.foto), { ...op, foto: true }); } catch (e) { console.warn('3D da foto', e); M3.delete(r.k); }
+    if (!m) { const x = await molde(r.p); m = Modelo3D.criar(x.img, { ...op, prop: x.prop, par: x.par }); }
+    r.modelo = m; const f = Modelo3D.figura(m), b = await Escaner.blobDe(f.tela, 'image/png'); delete f.tela; r.fig = f; r.url = URL.createObjectURL(b);
+    $$(`img[data-m3="${r.n}"]`).forEach(i => { i.src = r.url; i.classList.remove('montando'); });
+  })();
+  async function andar3d() { // um modelo por vez, primeiro os que estão à vista, para a tela não travar
+    while (fila3d.size) {
+      const por = new Map([...fila3d].map(r => [String(r.n), r])), na = $$('img.montando[data-m3]').filter(i => por.has(i.dataset.m3));
+      const vista = i => { const q = i.getBoundingClientRect(); return i.offsetParent && q.bottom > 0 && q.top < innerHeight && q.right > 0 && q.left < innerWidth; }, i = na.find(vista) || na[0];
+      if (!i) { fila3d.clear(); break; }
+      const r = por.get(i.dataset.m3); fila3d.delete(r); try { await fazer3d(r); } catch (e) { console.warn('3D', e); } await new Promise(f => setTimeout(f));
+    }
+    andando = false;
+  }
+  function fig(p) {
+    if (aparencia(p) === 'foto') return `<img src="${esc(fonteFoto(p))}" alt="" draggable="false" data-img="${esc(p.id)}"${p.modo === 'foto' ? ' class="crua"' : ''}>`;
+    const r = reg3d(p); if (!r.url) { fila3d.add(r); if (!andando) { andando = true; setTimeout(andar3d); } }
+    return `<img src="${r.url || VAZIO}" alt="" draggable="false" data-m3="${r.n}"${r.url ? '' : ' class="montando"'}>`;
+  }
+  document.addEventListener('error', e => { // foto que não abre vira o modelo do tipo
     const i = e.target; if (i.tagName !== 'IMG' || !i.dataset.img) return;
-    const p = S.pecas.find(p => p.id === i.dataset.img); if (p) i.outerHTML = desenho(p, i.dataset.pos);
+    const p = S.pecas.find(p => p.id === i.dataset.img); if (p) i.outerHTML = fig({ ...p, visual: 'padrao' });
   }, true);
+  function girarLook() { // vira todas as peças do look uma volta inteira, cada uma no seu lugar
+    const casa = $('#trilho').children[S.i], b = $('#girar'); if (!casa || b.disabled) return;
+    const reg = new Map([...M3.values()].map(r => [String(r.n), r])), itens = [...casa.querySelectorAll('img[data-m3]')].map(i => {
+      const r = reg.get(i.dataset.m3); if (!r?.fig) return null;
+      const f = r.fig, w = i.clientWidth, h = i.clientHeight, k = Math.min(w / f.w, h / f.h), pai = i.parentElement, lado = Math.ceil((Modelo3D.raio(r.modelo) + 2) * f.e * k), c = document.createElement('canvas');
+      c.width = c.height = Math.round(Math.min(lado * Math.min(2, devicePixelRatio || 1), 420));
+      const x = (w - f.w * k) / 2 + f.cx * k, y = (pai.classList.contains('t') ? 0 : pai.classList.contains('b') ? h - f.h * k : (h - f.h * k) / 2) + f.cy * k;
+      c.style.cssText = `width:${lado}px;height:${lado}px;left:${x - lado / 2}px;top:${y - lado / 2}px`; return { i, c, pai, m: r.modelo, e: f.e * k * c.width / lado };
+    }).filter(Boolean); if (!itens.length) return;
+    b.disabled = true; const t0 = performance.now(), dura = parado() ? 1800 : 3000;
+    const fim = () => { for (const o of itens) { o.c.remove(); o.i.style.visibility = ''; } b.disabled = false; };
+    const passo = agora => {
+      const v = Math.min(1, (agora - t0) / dura); if (v >= 1 || !casa.isConnected) return fim();
+      const g = parado() ? 180 : 360 * (v < .5 ? 2 * v * v : 1 - (2 - 2 * v) ** 2 / 2);
+      for (const o of itens) { Modelo3D.pintar(o.m, o.c, o.m.giro + g, 13, o.e); if (!o.c.isConnected) { o.pai.append(o.c); o.i.style.visibility = 'hidden'; } }
+      requestAnimationFrame(passo);
+    }; requestAnimationFrame(passo);
+  }
+  const lugarImg = { xMidYMin: 't', xMidYMax: 'b' };
   const ARCOS = `<svg class="arcos" viewBox="0 0 100 112" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><g fill="none" stroke="#b78fcb" stroke-width=".5">${[26, 28, 44, 46, 62, 64, 80, 82, 98, 100].map(r => `<circle cx="50" cy="112" r="${r}"/>`).join('')}</g></svg>`;
   const LARGURA = { short: 36, saia: 36, calca: 40, jeans: 40, chinelo: 22, bota: 28 };
   function lugares(l) { // posição de cada peça no palco, em % (o palco mede 100 x 112)
@@ -84,7 +133,7 @@
   function palco(l, mudo) {
     return `<div class="palco">${ARCOS}<div class="boneco">${lugares(l).sort((a, b) => a.z - b.z).map(({ p, vaga, x, y, w, h, pos }) => {
       const st = `style="left:${x}%;top:${y}%;width:${w}%;height:${h}%"`, cl = `peca ${lugarImg[pos] || ''}`;
-      return mudo ? `<span class="${cl}" ${st}>${fig(p, pos)}</span>` : `<button class="${cl}" ${st} data-a="peca-look" data-id="${esc(p.id)}" data-v="${vaga}" aria-label="${esc(p.nome)}: trocar ou fixar">${fig(p, pos)}${S.fixas.includes(p.id) ? `<span class="presa">${ic('fixo')}</span>` : ''}</button>`;
+      return mudo ? `<span class="${cl}" ${st}>${fig(p)}</span>` : `<button class="${cl}" ${st} data-a="peca-look" data-id="${esc(p.id)}" data-v="${vaga}" aria-label="${esc(p.nome)}: trocar ou fixar">${fig(p)}${S.fixas.includes(p.id) ? `<span class="presa">${ic('fixo')}</span>` : ''}</button>`;
     }).join('')}</div></div>`;
   }
 
@@ -112,7 +161,7 @@
 
   function desenharLook(soTroca) {
     const t = $('#trilho'), n = S.lista.length, x = t.scrollLeft;
-    $('#passo').hidden = $('#conta').hidden = n < 2; $('#ideia').hidden = !S.claude || exemplo() || !S.pronto || !n;
+    $('#passo').hidden = !n; $('#ant').hidden = $('#prox').hidden = $('#conta').hidden = n < 2; $('#ideia').hidden = !S.claude || exemplo() || !S.pronto || !n;
     if (!S.pronto) { t.innerHTML = `<div class="palco vazio"><p>${S.demora ? 'Seus dados ainda não responderam. Confira a internet; eu continuo tentando.' : 'Abrindo seu guarda-roupa.'}</p></div>`; $('#painel').innerHTML = ''; return; }
     if (!n) {
       const tem = v => roupas().some(p => Motor.vagaDe(p) === v && !p.lavando), falta = [!tem('cima') && 'uma parte de cima', !tem('baixo') && 'uma parte de baixo'].filter(Boolean);
@@ -141,7 +190,7 @@
   $('#trilho').addEventListener('scroll', () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { const t = $('#trilho'), i = Math.max(0, Math.min(S.lista.length - 1, Math.round(t.scrollLeft / (t.clientWidth || 1)))); if (i !== S.i && S.lista.length) { S.i = i; desenharPainel(); } }); }, { passive: true });
   addEventListener('resize', () => { const t = $('#trilho'); if (S.lista.length) t.scrollLeft = S.i * t.clientWidth; });
   $('#trilho').addEventListener('keydown', e => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (d) { e.preventDefault(); passar(d); } });
-  $('#ant').onclick = () => passar(-1); $('#prox').onclick = () => passar(1);
+  $('#girar').innerHTML = ic('girar'); $('#girar').onclick = girarLook; $('#ant').onclick = () => passar(-1); $('#prox').onclick = () => passar(1);
 
   function trocarLook(novo) { // refaz a nota e mantém o look na mesma posição
     const velho = S.lista[S.i], c = velho.ctx || ctx();
@@ -198,22 +247,58 @@
   const botoes = (nome, itens, on) => itens.map(i => `<button type="button" class="chip" data-e="${nome}" data-id="${i.id}" aria-pressed="${on(i.id)}">${i.nome}</button>`).join('');
   const seg = (nome, l, v) => `<div class="seg">${l.map((n, i) => `<button type="button" data-e="${nome}" data-id="${i + 1}" aria-pressed="${Math.round(v) === i + 1}">${n}</button>`).join('')}</div>`;
   const textoCores = () => E.p.cores.length ? E.p.cores.map((c, i) => (i ? '' : 'principal ') + COR[c.id].nome).join(', ') : 'escolha uma';
-  function folhaPeca(p, rasc) {
-    E = { p: { ...p, cores: [...p.cores], estilos: [...p.estilos] }, rasc, mexeu: {} };
+  const NIVEL = { alta: 'O código confere', media: 'Bate marca, modelo e cor', baixa: 'Só parece, confira' }, nomeDe = (l, id) => l.find(x => x.id === id)?.nome || '';
+  const visuais = p => { const l = [['foto3d', '3D da foto'], ['padrao', '3D padrão'], ['foto', 'Foto']], v = aparencia(p); return fonteFoto(p) ? `<div><span class="rot">Como a peça aparece</span><div class="seg">${l.map(([id, n]) => `<button type="button" data-e="visual" data-id="${id}" aria-pressed="${v === id}"${id === 'foto3d' && !recortada(p) ? ' disabled' : ''}>${n}</button>`).join('')}</div></div>` : ''; };
+  function dadosLoja(f = {}) {
+    const l = [['Produto', f.produto], ['Marca', f.marca], ['Código', f.codigo], ['Código de barras', f.ean], ['Cor na loja', f.cor], ['Tamanho', f.tamanho], ['Modelagem', nomeDe(MODELAGENS, f.modelagem)], ['Manga', nomeDe(MANGAS, f.manga)], ['Gola', f.gola], ['Tecido', f.tecido], ['Composição', f.composicao], [`Medidas${f.tamanhoMedidas ? ' no ' + f.tamanhoMedidas : ''}`, (f.medidas || []).map(m => `${m.nome} ${String(m.cm).replace('.', ',')} cm`).join(', ')]].filter(x => x[1]);
+    return f.produto || f.codigo || f.ean ? `<dl class="ficha">${l.map(([n, v]) => `<dt>${n}</dt><dd>${esc(v)}</dd>`).join('')}</dl>${Loja.elo(f.link) ? `<a class="btn liso" href="${esc(Loja.elo(f.link))}" target="_blank" rel="noopener noreferrer">Abrir página da loja</a>` : ''}` : '';
+  }
+  function painelLoja(p, aberto) {
+    const f = p.ficha || {}, tem = !!f.produto;
+    return `<details class="painel loja" id="e-painel"${aberto || (!tem && (f.codigo || f.ean)) ? ' open' : ''}><summary>${tem ? 'Dados da loja' : 'Identificar na loja'}</summary><div class="loja-c">${dadosLoja(f)}` +
+      `<div class="duas"><div><label class="rot" for="e-loja">Loja ou marca</label><input type="text" id="e-loja" list="lojas" maxlength="40" autocomplete="off" value="${esc(f.marca)}"></div><div><label class="rot" for="e-tam">Tamanho</label><input type="text" id="e-tam" maxlength="12" autocomplete="off" placeholder="Ex.: M ou 42" value="${esc(f.tamanho)}"></div></div>` +
+      `<div><label class="rot" for="e-cod">Código, referência ou endereço da página</label><input type="text" id="e-cod" maxlength="600" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Ex.: DD1391-100" value="${esc(f.codigo || f.ean)}"></div>` +
+      `<div class="dupla"><label class="btn"><input type="file" id="e-etiqueta" accept="image/*"${S.claude ? '' : ' disabled'}>Ler etiqueta</label><button type="button" class="btn" data-e="buscar"${S.busca ? '' : ' disabled'}>Pesquisar na web</button></div>` +
+      `<p id="e-estado" class="apoio" role="status">${S.busca ? 'Sem código, a busca usa a foto e a marca, e acerta menos. Cada pesquisa gasta do seu limite do Claude.' : 'A pesquisa na web não está disponível aqui. Você ainda pode anotar a loja, o código e o tamanho.'}</p><div id="e-achados"></div></div></details>`;
+  }
+  function folhaPeca(p, rasc, antes) {
+    E = { p: { ...p, cores: p.cores.map(c => ({ ...c })), estilos: [...p.estilos], ficha: p.ficha && { ...p.ficha } }, rasc, mexeu: antes?.mexeu || {}, foto: antes?.foto, virou: antes?.virou, giro: antes?.virou ? antes.giro : undefined };
     const dias = Motor.diasDesde(p.ultimo, hoje()), velha = !rasc;
-    abrirFolha(topo(velha ? p.nome : p.nome || 'Nova peça') + `<div class="f-foto" id="e-foto">${fig(E.p)}</div>` +
-      (rasc?.inteira ? `<div class="dupla"><button class="btn" data-e="girar">Girar</button><button class="btn" data-e="recorte" aria-pressed="${rasc.modo === 'foto'}"${rasc.corte ? '' : ' disabled'}>Usar foto inteira</button></div>` : '') +
+    abrirFolha(topo(velha ? p.nome : p.nome || 'Nova peça') + `<div class="f-foto" id="e-foto"></div><div id="e-visual">${visuais(E.p)}</div>` +
+      `<div class="dupla">${rasc?.inteira ? `<button class="btn" data-e="girar">Endireitar</button><button class="btn" data-e="recorte" aria-pressed="${rasc.modo === 'foto'}"${rasc.corte ? '' : ' disabled'}>Usar foto inteira</button>` : ''}<label class="btn"><input type="file" id="e-trocar" accept="image/*">${fonteFoto(p) ? 'Trocar foto' : 'Pôr foto'}</label></div>` +
       (velha ? `<p class="apoio">${p.usos ? `Usada ${plural(p.usos, 'vez', 'vezes')}, a última ${dias === 0 ? 'hoje' : dias === 1 ? 'ontem' : 'há ' + dias + ' dias'}.` : 'Ainda não foi usada pelo app.'}</p><div class="dupla"><button class="btn" data-a="look-com">Montar look com ela</button><button class="btn" data-e="lavando" aria-pressed="${!!p.lavando}">${p.lavando ? 'Na lavagem' : 'Pôr na lavagem'}</button></div>` : '') +
+      painelLoja(E.p, rasc?.loja && !E.p.ficha?.produto) +
       `<div class="duas"><div><label class="rot" for="e-nome">Nome</label><input type="text" id="e-nome" maxlength="40" autocomplete="off" value="${esc(p.nome)}"></div><div><label class="rot" for="e-tipo">Tipo</label><select id="e-tipo">${p.tipo ? '' : '<option value="">Escolha</option>'}${VAGAS.map(v => `<optgroup label="${v.nome}">${TIPOS.filter(t => t.vaga === v.id).map(t => `<option value="${t.id}"${t.id === p.tipo ? ' selected' : ''}>${t.nome}</option>`).join('')}</optgroup>`).join('')}</select></div></div>` +
-      `<fieldset><legend>Cores: <span id="e-cores">${textoCores()}</span></legend><div class="tons">${CORES.map(c => `<button type="button" class="tom" style="--c:${c.hex}" data-e="cor" data-id="${c.id}" aria-label="${c.nome}" title="${c.nome}" aria-pressed="false"></button>`).join('')}</div></fieldset>` +
+      `<fieldset><legend>Cores: <span id="e-cores">${textoCores()}</span></legend><div class="tons">${CORES.map(c => `<button type="button" class="tom" style="--c:${c.hex}" data-e="cor" data-id="${c.id}" aria-label="${c.nome}" title="${c.nome}" aria-pressed="false"></button>`).join('')}</div><div id="e-exato" class="exato"></div></fieldset>` +
       `<fieldset><legend>Estampa</legend><div class="quebra">${botoes('estampa', ESTAMPAS, i => i === p.estampa)}</div></fieldset>` +
+      `<fieldset><legend>Modelagem</legend><div class="quebra">${botoes('modelagem', MODELAGENS, i => i === p.ficha?.modelagem)}</div></fieldset>` +
       `<fieldset><legend>Quanto é arrumada</legend>${seg('formal', FORMAIS, p.formal)}</fieldset><fieldset><legend>Quanto esquenta</legend>${seg('calor', CALORES, p.calor)}</fieldset>` +
       `<fieldset><legend>Estilos</legend><div class="quebra">${botoes('estilos', ESTILOS, i => p.estilos.includes(i))}</div></fieldset>` +
-      `<p id="e-erro" class="falta" role="alert" hidden></p><button class="btn chanfro" data-e="guardar">${velha ? 'Salvar mudanças' : rasc.avulsa ? 'Guardar peça' : 'Pronto'}</button>${velha ? '<button class="btn liso perigo" data-e="apagar">Apagar peça</button>' : ''}`, () => { E = null; });
-    marcarCores();
+      `<p id="e-erro" class="falta" role="alert" hidden></p><button class="btn chanfro" data-e="guardar">${velha ? 'Salvar mudanças' : rasc.avulsa ? 'Guardar peça' : 'Pronto'}</button>${velha ? '<button class="btn liso perigo" data-e="apagar">Apagar peça</button>' : ''}`, () => { E?.para?.abort(); E = null; });
+    marcarCores(); refig();
   }
-  function marcarCores() { $$('.tom').forEach(b => { const i = E.p.cores.findIndex(c => c.id === b.dataset.id); b.setAttribute('aria-pressed', i >= 0); b.innerHTML = i >= 0 ? `<span>${i + 1}</span>` : ''; }); $('#e-cores').textContent = textoCores(); }
-  const refig = () => { $('#e-foto').innerHTML = fig(E.p); };
+  function marcarCores() { $$('.tom').forEach(b => { const i = E.p.cores.findIndex(c => c.id === b.dataset.id); b.setAttribute('aria-pressed', i >= 0); b.innerHTML = i >= 0 ? `<span>${i + 1}</span>` : ''; }); $('#e-cores').textContent = textoCores();
+    $('#e-exato').innerHTML = E.p.cores.map((c, i) => `<label><input type="color" data-i="${i}" value="${esc(c.hex)}">Tom exato do ${COR[c.id].nome}</label>`).join(''); }
+  function refig() { // mostra a peça na folha; o modelo 3D gira com o dedo, o mouse ou as setas
+    const q = $('#e-foto'), p = E.p, eu = E; $('#e-visual').innerHTML = visuais(p);
+    if (aparencia(p) === 'foto') { q.innerHTML = fig(p); return; }
+    const r = reg3d(p); let c = q.querySelector('canvas');
+    if (!c) { q.innerHTML = '<canvas role="img" tabindex="0"></canvas><span class="dica">Arraste para girar</span>'; c = q.firstChild; ligarGiro(c); }
+    c.setAttribute('aria-label', `Modelo 3D: ${p.nome || 'peça'}. Use as setas para girar.`);
+    fazer3d(r).then(() => {
+      if (!c.isConnected || E !== eu || reg3d(E.p) !== r) return;
+      const m = r.modelo, k = Math.min(2, devicePixelRatio || 1), w = c.width = Math.round(q.clientWidth * k), h = c.height = Math.round(q.clientHeight * k), D = Modelo3D.raio({ ...m, H: 0 }), e = Math.min(w / (D + 2), h / (m.H * .975 + D * .225 + 2));
+      const novo = !E.virou && !c.vira; if (!E.virou) E.giro = m.giro; c.vira = () => Modelo3D.pintar(m, c, eu.giro, 13, e); c.vira();
+      if (novo && !parado()) { const t0 = performance.now(), fim = m.giro, anda = t => { if (!c.isConnected || c.pegou) return; const v = Math.min(1, (t - t0) / 1100); eu.giro = fim - 150 * (1 - v) ** 3; c.vira(); if (v < 1) requestAnimationFrame(anda); }; requestAnimationFrame(anda); }
+    }).catch(e => console.warn('3D', e));
+  }
+  function ligarGiro(c) {
+    let x = null, g = 0, raf = 0; const vira = v => { c.pegou = E.virou = true; E.giro = v; cancelAnimationFrame(raf); raf = requestAnimationFrame(() => c.vira?.()); };
+    c.addEventListener('pointerdown', e => { x = e.clientX; g = E.giro || 0; c.setPointerCapture(e.pointerId); });
+    c.addEventListener('pointermove', e => { if (x !== null && E) vira(g + (e.clientX - x) * .7); });
+    for (const n of ['pointerup', 'pointercancel']) c.addEventListener(n, () => { x = null; });
+    c.addEventListener('keydown', e => { const d = { ArrowRight: 15, ArrowLeft: -15 }[e.key]; if (d) { e.preventDefault(); vira((E.giro || 0) + d); } });
+  }
   const PARTES = [[1], [.72, .28], [.6, .25, .15]];
   function mudarTipo(id) {
     const t = TIPO[id]; if (!t) return; E.p.tipo = id;
@@ -222,12 +307,71 @@
     if (!E.mexeu.estilos) { E.p.estilos = t.estilos.slice(0, 3); $$('[data-e=estilos]').forEach(b => b.setAttribute('aria-pressed', E.p.estilos.includes(b.dataset.id))); }
     refig();
   }
-  cont.addEventListener('change', e => { if (e.target.id === 'e-tipo') mudarTipo(e.target.value); });
-  cont.addEventListener('input', e => { if (e.target.id === 'e-nome') { E.p.nome = e.target.value; E.mexeu.nome = 1; } });
+  cont.addEventListener('change', e => {
+    const x = e.target, arq = x.files?.[0]; if (!E) return;
+    if (x.id === 'e-tipo') mudarTipo(x.value);
+    if (x.type === 'color') { const c = E.p.cores[+x.dataset.i]; if (c) { c.hex = x.value; E.mexeu.cor = 1; refig(); } }
+    if (x.type === 'file' && arq) { x.value = ''; if (x.id === 'e-etiqueta') lerEtiqueta(arq); if (x.id === 'e-trocar') trocarFoto(arq); }
+  });
+  const ficha = m => { E.p.ficha = Object.fromEntries(Object.entries({ ...E.p.ficha, ...m }).filter(([, v]) => v && (!Array.isArray(v) || v.length))); };
+  cont.addEventListener('input', e => {
+    const { id, value: v } = e.target; if (!E) return;
+    if (id === 'e-nome') { E.p.nome = v; E.mexeu.nome = 1; } if (id === 'e-loja') ficha({ marca: v.trim() }); if (id === 'e-tam') ficha({ tamanho: v.trim() });
+    if (id === 'e-cod') { const c = Loja.entender(v); ficha({ codigo: c.codigo || '', ean: c.ean || '', link: c.link || '' }); }
+  });
+
+  // ---------- loja: etiqueta, pesquisa e foto oficial ----------
+  const estado = t => { const e = $('#e-estado'); if (e) e.textContent = t; };
+  const erroLoja = e => ({ cancelled: 'Pesquisa parada.', not_granted: 'Você não liberou o uso do Claude com pesquisa na web neste app.', rate_limited: 'Você chegou ao limite de uso do Claude por agora. Tente mais tarde.', web_search_unavailable: 'A pesquisa na web não está disponível na sua conta agora.', session_expired: 'Sua sessão expirou. Entre de novo no Claude.' })[e?.code] || 'Não deu certo desta vez. Tente de novo.';
+  async function lerEtiqueta(arq) {
+    const eu = E; estado('Lendo a etiqueta.');
+    try {
+      const c = await Escaner.abrir(arq, 1800), l = await Loja.lerEtiqueta(S.claude, c, await Escaner.blobDe(c, 'image/jpeg', .88)); if (E !== eu) return;
+      if (!l) return estado('Não consegui ler um código nesta foto. Aproxime a câmera da etiqueta ou digite o código.');
+      ficha(l); folhaPeca(E.p, E.rasc, E); $('#e-painel').open = true; $('#e-painel').scrollIntoView({ block: 'start' }); estado('Etiqueta lida. Confira o código e toque em Pesquisar na web.');
+    } catch (e) { console.warn(e); if (E === eu) estado(erroLoja(e)); }
+  }
+  async function pesquisarLoja(b) {
+    const eu = E, p = E.p, f = p.ficha || {}; if (E.para) { E.para.abort(); return; }
+    const temFoto = fonteFoto(p), sabe = E.rasc?.avulsa && !temFoto && !E.mexeu.nome && !E.mexeu.cor ? '' : [p.nome, p.tipo && TIPO[p.tipo].nome, p.cores.map(c => COR[c.id].nome).join(' e '), p.estampa !== 'lisa' && nomeDe(ESTAMPAS, p.estampa)].filter(Boolean).join(', ');
+    if (!f.codigo && !f.ean && !f.link && !(f.marca && sabe) && !temFoto) { estado('Digite o código da peça ou fotografe a etiqueta.'); $('#e-cod').focus(); return; }
+    E.para = new AbortController(); b.textContent = 'Parar'; $('#e-achados').innerHTML = ''; estado('Pesquisando nas lojas. Pode levar até dois minutos.');
+    try {
+      let img = null; if (temFoto) { const i = await abrirImg(temFoto), c = document.createElement('canvas'); c.width = i.naturalWidth; c.height = i.naturalHeight; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(i, 0, 0); img = await Escaner.blobDe(c, 'image/jpeg', .85); }
+      const l = await Loja.pesquisar(S.claude, { codigo: f.codigo, ean: f.ean, link: f.link, marca: f.marca, tamanho: f.tamanho, cor: f.cor, peca: sabe }, img, E.para.signal); if (E !== eu) return;
+      E.achados = l; estado(l.length ? 'Toque em "É esta" na peça certa.' : 'Não achei esse produto. Confira o código, informe a loja ou cole o endereço da página.');
+      $('#e-achados').innerHTML = l.map((a, i) => `<article class="achado"><div><h3>${esc(a.produto)}</h3><p class="apoio">${esc([a.marca, a.codigo].filter(Boolean).join(', '))}</p></div><p class="nivel ${a.certeza}">${NIVEL[a.certeza]}</p><p class="apoio">${esc([a.cor && 'Cor ' + a.cor, a.modelagem && 'modelagem ' + nomeDe(MODELAGENS, a.modelagem).toLowerCase(), a.tecido, a.medidas.length && 'com medidas'].filter(Boolean).join(', '))}</p>${a.difere ? `<p class="apoio">Diferença: ${esc(a.difere)}</p>` : ''}<div class="dupla"><button type="button" class="btn" data-e="este" data-id="${i}">É esta</button>${a.link ? `<a class="btn liso" href="${esc(a.link)}" target="_blank" rel="noopener noreferrer">Ver página</a>` : ''}</div></article>`).join('');
+    } catch (e) { console.warn('loja', e?.code, e?.message); if (E === eu) { estado(erroLoja(e)); if (e?.code === 'web_search_unavailable') S.busca = false; } }
+    finally { eu.para = null; if (E === eu && b.isConnected) b.textContent = 'Pesquisar na web'; }
+  }
+  async function usarAchado(a) {
+    const p = E.p, eu = E; let lidas = [];
+    if (recortada(p)) try { const i = await abrirImg(fonteFoto(p)), c = document.createElement('canvas'); c.width = i.naturalWidth; c.height = i.naturalHeight; c.getContext('2d').drawImage(i, 0, 0); lidas = Escaner.lerCores(c); } catch {}
+    if (E !== eu) return;
+    if (a.tipo && a.tipo !== p.tipo) mudarTipo(a.tipo); if (a.estampa) p.estampa = a.estampa;
+    if (a.cores.length) { p.cores = Escaner.juntarCores(a.cores, lidas); if (a.hex && Motor.dist(Motor.lab(a.hex), Motor.lab(COR[p.cores[0].id].hex)) < .2) p.cores[0].hex = a.hex; }
+    if (!E.mexeu.nome) p.nome = a.nome || a.produto.slice(0, 40);
+    const { nome: _, cores: __, hex: ___, tipo: ____, estampa: _____, difere: ______, ...f } = a; ficha({ ...f, codigo: a.codigo || p.ficha?.codigo, marca: a.marca || p.ficha?.marca, modelagem: a.modelagem || p.ficha?.modelagem, manga: a.manga || p.ficha?.manga });
+    folhaPeca(p, E.rasc, E); $('#e-painel').open = true;
+    estado('Dados aplicados. Para o modelo 3D ficar igual ao da loja, abra a página, salve a foto do produto sozinho e toque em Trocar foto.'); avisar('Dados da loja aplicados. Confira e salve.');
+  }
+  async function trocarFoto(arq) {
+    const eu = E, p = E.p, sabeCor = p.cores.length && (!E.rasc?.avulsa || E.mexeu.cor || p.ficha?.produto || fonteFoto(p)); avisar('Recortando a foto.');
+    try {
+      const r = await Escaner.prepararPeca(await Escaner.abrir(arq), { caixa: [0, 0, 1, 1], giro: 0, nomesCor: sabeCor ? p.cores.map(c => c.id) : null }); if (E !== eu) return;
+      Object.assign(p, { url: r.fig.url, ar: r.fig.ar, modo: r.modo, visual: undefined, cores: r.cores.length ? r.cores : p.cores });
+      if (E.rasc && !E.rasc.avulsa) Object.assign(E.rasc, { inteira: r.inteira, corte: r.corte, modo: r.modo, fig: r.fig }); else E.foto = r.fig;
+      E.virou = false; folhaPeca(p, E.rasc, E); avisar(r.corte ? 'Foto trocada e modelo refeito.' : 'Não consegui separar a peça do fundo. Tente uma foto com fundo liso.');
+    } catch (e) { console.warn(e); avisar('Não consegui abrir esta foto. Tente outra.'); }
+  }
   cont.addEventListener('click', async e => {
     const b = e.target.closest('[data-e]'); if (!b || !E) return; const { e: a, id } = b.dataset, p = E.p;
     const um = () => $$(`[data-e=${a}]`).forEach(x => x.setAttribute('aria-pressed', x === b));
-    if (a === 'cor') { const i = p.cores.findIndex(c => c.id === id); if (i >= 0) p.cores.splice(i, 1); else { if (p.cores.length > 2) p.cores.pop(); p.cores.push({ id, hex: COR[id].hex }); } p.cores = p.cores.map((c, i) => ({ ...c, p: PARTES[p.cores.length - 1][i] })); marcarCores(); refig(); }
+    if (a === 'cor') { const i = p.cores.findIndex(c => c.id === id); if (i >= 0) p.cores.splice(i, 1); else { if (p.cores.length > 2) p.cores.pop(); p.cores.push({ id, hex: COR[id].hex }); } p.cores = p.cores.map((c, i) => ({ ...c, p: PARTES[p.cores.length - 1][i] })); E.mexeu.cor = 1; marcarCores(); refig(); }
+    if (a === 'visual') { p.visual = id; refig(); }
+    if (a === 'modelagem') { ficha({ modelagem: p.ficha?.modelagem === id ? '' : id }); $$('[data-e=modelagem]').forEach(x => x.setAttribute('aria-pressed', x.dataset.id === p.ficha.modelagem)); refig(); }
+    if (a === 'buscar') pesquisarLoja(b);
+    if (a === 'este' && E.achados?.[id]) usarAchado(E.achados[id]);
     if (a === 'estampa') { p.estampa = id; um(); refig(); }
     if (a === 'formal' || a === 'calor') { p[a] = +id; E.mexeu[a] = 1; um(); }
     if (a === 'estilos') { E.mexeu.estilos = 1; p.estilos = p.estilos.includes(id) ? p.estilos.filter(x => x !== id) : [...p.estilos, id].slice(-3); $$('[data-e=estilos]').forEach(x => x.setAttribute('aria-pressed', p.estilos.includes(x.dataset.id))); }
@@ -236,7 +380,8 @@
       const r = E.rasc; b.disabled = true;
       if (a === 'girar') { r.inteira = Escaner.girar(r.inteira, 90); if (r.corte) r.corte = Escaner.girar(r.corte, 90); } else { r.modo = r.modo === 'foto' ? 'recorte' : 'foto'; b.setAttribute('aria-pressed', r.modo === 'foto'); }
       URL.revokeObjectURL(r.fig.url); r.fig = await Escaner.figura(r.modo === 'foto' ? r.inteira : r.corte, r.modo !== 'foto');
-      Object.assign(p, { url: r.fig.url, ar: r.fig.ar, modo: r.modo }); Object.assign(r.p, { url: p.url, ar: p.ar, modo: p.modo }); if (E) refig(); b.disabled = false; desenharFila();
+      const visual = a === 'recorte' ? r.modo === 'foto' ? 'foto' : undefined : p.visual;
+      Object.assign(p, { url: r.fig.url, ar: r.fig.ar, modo: r.modo, visual }); Object.assign(r.p, { url: p.url, ar: p.ar, modo: p.modo, visual }); if (E) refig(); b.disabled = false; desenharFila();
     }
     if (a === 'guardar') {
       const erro = !p.tipo ? 'Escolha o tipo da peça.' : !p.cores.length ? 'Escolha pelo menos uma cor.' : '';
@@ -245,7 +390,13 @@
       const r = E.rasc; 
       if (r && !r.avulsa) { r.p = p; fecharFolha(); desenharFila(); return; }
       if (r) { p.id = novoId(); p.criado = Date.now(); p.usos = 0; }
-      const { exemplo: _, url: __, ...limpo } = p; fecharFolha(); porPeca(limpo).then(() => avisar(r ? 'Peça guardada.' : 'Mudanças salvas.')).catch(() => {});
+      const velhaFoto = p.foto; let semFoto = false;
+      if (E.foto) { // foto trocada: sobe a nova antes de gravar a peça
+        b.disabled = true; const f = E.foto; if (B.assets) try { p.foto = (await B.assets.upload(f.blob)).id; } catch (e) { console.warn('foto', e?.code, e?.message); semFoto = true; } else semFoto = !!B.db;
+        if (semFoto) { delete urls[p.id]; if (!velhaFoto) { delete p.modo; delete p.visual; } } else urls[p.id] = p.url;
+      }
+      const { exemplo: _, url: __, ...limpo } = p; if (r?.de) { S.fila = S.fila.filter(f => f.id !== r.de); desenharFila(); }
+      fecharFolha(); porPeca(limpo).then(() => { if (velhaFoto && velhaFoto !== p.foto) B.assets?.delete(velhaFoto).catch(() => {}); avisar(semFoto ? 'Peça salva, mas a foto não subiu. Tente trocar a foto de novo.' : r ? 'Peça guardada.' : 'Mudanças salvas.'); }).catch(() => {});
     }
     if (a === 'apagar') {
       if (!b.dataset.certo) { b.dataset.certo = 1; b.textContent = 'Apagar de vez? Toque de novo para confirmar'; return; }
@@ -274,10 +425,10 @@
   async function ler(f) {
     const diz = (t, v) => { f.estado = 'lendo'; f.texto = t; f.v = v; desenharFila(); };
     diz('Abrindo a foto', 10); const foto = await Escaner.abrir(f.arquivo);
-    await prontoClaude; let infos = null; f.nota = '';
+    await prontoClaude; let infos = null, etq = null; f.nota = '';
     if (S.claude) {
       diz('O Claude está olhando as peças', 30);
-      try { infos = await Escaner.reconhecer(S.claude, foto); if (!infos.length) { f.estado = 'erro'; f.erro = 'Não achei roupa nesta foto. Aproxime a câmera e tente de novo.'; return; } }
+      try { ({ pecas: infos, etiqueta: etq } = await Escaner.reconhecer(S.claude, foto)); if (!infos.length && etq) { f.estado = 'etiqueta'; f.etiqueta = etq; return; } if (!infos.length) { f.estado = 'erro'; f.erro = 'Não achei roupa nesta foto. Aproxime a câmera e tente de novo.'; return; } }
       catch (e) { f.nota = ERRO_CLAUDE[e?.code] || 'O reconhecimento falhou nesta foto. Escolha o tipo à mão ou tente de novo.'; f.denovo = !['not_granted', 'sampling_disabled', 'refused'].includes(e?.code); if (['not_granted', 'sampling_disabled'].includes(e?.code)) S.claude = null; }
     } else f.nota = 'O reconhecimento automático não está disponível aqui. Escolha o tipo de cada peça.';
     const lista = infos || [null]; f.rascs = [];
@@ -285,7 +436,9 @@
       diz(lista.length > 1 ? `Recortando ${i + 1} de ${lista.length}` : 'Recortando do fundo', 60 + 35 * i / lista.length);
       Escaner.aoAndar = v => { if (v < 1) diz(`Preparando o recorte pela primeira vez: ${Math.round(v * 100)}%`, 60 * v); };
       const info = lista[i], r = await Escaner.prepararPeca(foto, info), id = novoId();
-      f.rascs.push({ ...r, id, p: { id, nome: info?.nome || '', tipo: info?.tipo || '', cores: r.cores, estampa: info?.estampa || 'lisa', formal: info?.formal || 2, calor: info?.calor || 1, estilos: info?.estilos || [], url: r.fig.url, ar: r.fig.ar, modo: r.modo } });
+      const ficha = Object.fromEntries(Object.entries({ modelagem: info?.modelagem, manga: info?.manga, marca: info?.marca, ...(lista.length === 1 ? etq : null) }).filter(x => x[1]));
+      f.rascs.push({ ...r, id, p: { id, ficha, visual: info?.vestida ? 'padrao' : undefined, nome: info?.nome || '', tipo: info?.tipo || '', cores: r.cores, estampa: info?.estampa || 'lisa', formal: info?.formal || 2, calor: info?.calor || 1, estilos: info?.estilos || [], url: r.fig.url, ar: r.fig.ar, modo: r.modo } });
+      diz('Montando o modelo 3D', 65 + 35 * (i + .6) / lista.length); await fazer3d(reg3d(f.rascs[i].p)).catch(e => console.warn('3D', e));
     }
     f.estado = 'pronta';
   }
@@ -293,7 +446,7 @@
   function desenharFila() {
     const rs = S.fila.flatMap(f => f.rascs), prontos = rs.filter(r => r.p.tipo), v = $('#fila');
     $('#b-camera').classList.toggle('chanfro', !rs.length);
-    v.innerHTML = (rs.length ? `<div class="titulo" style="padding:0"><div><h2>Confira antes de guardar</h2><p class="apoio">Toque numa peça para corrigir nome, tipo ou cor.</p></div></div>` : '') + S.fila.map(f => `<div class="foto"><header><img src="${f.mini}" alt=""><div>${f.estado === 'erro' ? `<p class="falta">${esc(f.erro)}</p>` : f.estado === 'pronta' ? `<b>${plural(f.rascs.length, 'peça', 'peças')} nesta foto</b>${f.nota ? `<p class="apoio">${esc(f.nota)}</p>` : ''}` : f.estado === 'espera' ? '<b>Na fila</b>' : `<b>${esc(f.texto)}</b><div class="anda" style="--v:${f.v}%"></div>`}</div><div class="dupla">${(f.estado === 'erro' || f.denovo) && f.estado !== 'lendo' && f.estado !== 'espera' ? `<button class="btn" data-a="denovo" data-id="${f.id}">Tentar de novo</button>` : ''}${f.estado === 'erro' ? `<button class="btn" data-a="tirar-foto" data-id="${f.id}">Tirar da lista</button>` : ''}</div></header>` +
+    v.innerHTML = (rs.length ? `<div class="titulo" style="padding:0"><div><h2>Confira antes de guardar</h2><p class="apoio">Toque numa peça para corrigir nome, tipo ou cor.</p></div></div>` : '') + S.fila.map(f => `<div class="foto"><header><img src="${f.mini}" alt=""><div>${f.estado === 'erro' ? `<p class="falta">${esc(f.erro)}</p>` : f.estado === 'etiqueta' ? `<b>Etiqueta${f.etiqueta.marca ? ' ' + esc(f.etiqueta.marca) : ''}</b><p class="apoio">${esc(f.etiqueta.codigo || f.etiqueta.ean || 'Sem código legível')}</p>` : f.estado === 'pronta' ? `<b>${plural(f.rascs.length, 'peça', 'peças')} nesta foto</b>${f.nota ? `<p class="apoio">${esc(f.nota)}</p>` : ''}` : f.estado === 'espera' ? '<b>Na fila</b>' : `<b>${esc(f.texto)}</b><div class="anda" style="--v:${f.v}%"></div>`}</div><div class="dupla">${(f.estado === 'erro' || f.denovo) && f.estado !== 'lendo' && f.estado !== 'espera' ? `<button class="btn" data-a="denovo" data-id="${f.id}">Tentar de novo</button>` : ''}${f.estado === 'etiqueta' ? `<button class="btn" data-a="etiqueta" data-id="${f.id}">Achar a peça</button>` : ''}${['erro', 'etiqueta'].includes(f.estado) ? `<button class="btn" data-a="tirar-foto" data-id="${f.id}">Tirar da lista</button>` : ''}</div></header>` +
       (f.estado === 'pronta' && f.rascs.length ? `<div class="grade">${f.rascs.map(r => `<div class="item"><button class="tirar" data-a="descartar" data-id="${r.id}" aria-label="Descartar ${esc(r.p.nome || 'peça')}">${ic('x')}</button><button class="item" data-a="rascunho" data-id="${r.id}"><span class="q">${fig(r.p)}</span><span><b>${esc(r.p.nome || 'Sem nome')}</b><small>${r.p.tipo ? pontos(r.p) + esc(TIPO[r.p.tipo].nome) : '<span class="falta">Toque para escolher o tipo</span>'}</small></span></button></div>`).join('')}</div>` : '') + '</div>').join('') +
       (rs.length ? `<button class="btn chanfro guardar" data-a="guardar-todas"${prontos.length && !S.guardando ? '' : ' disabled'}>${S.guardando ? `Guardando ${S.guardando}` : `Guardar ${plural(prontos.length, 'peça', 'peças')}`}</button>` : '');
   }
@@ -309,8 +462,8 @@
         for (const f of S.fila) f.rascs = f.rascs.filter(x => x !== r);
       } catch { S.pecas = S.pecas.filter(x => x.id !== p.id); mudou(); break; }
     }
-    S.guardando = ''; S.fila = S.fila.filter(f => f.rascs.length || ['espera', 'lendo', 'erro'].includes(f.estado)); desenharFila();
-    if (ok) avisar(semFoto ? `${plural(ok, 'peça guardada', 'peças guardadas')}, mas ${plural(semFoto, 'foto não subiu e virou desenho', 'fotos não subiram e viraram desenho')}.` : `${plural(ok, 'peça guardada', 'peças guardadas')}.`, 'Ver looks', () => { location.hash = 'look'; });
+    S.guardando = ''; S.fila = S.fila.filter(f => f.rascs.length || ['espera', 'lendo', 'erro', 'etiqueta'].includes(f.estado)); desenharFila();
+    if (ok) avisar(semFoto ? `${plural(ok, 'peça guardada', 'peças guardadas')}, mas ${plural(semFoto, 'foto não subiu; ficou o 3D padrão', 'fotos não subiram; ficou o 3D padrão')}.` : `${plural(ok, 'peça guardada', 'peças guardadas')}.`, 'Ver looks', () => { location.hash = 'look'; });
   }
   for (const id of ['camera', 'galeria']) $('#' + id).addEventListener('change', e => { receber(e.target.files); e.target.value = ''; });
   addEventListener('paste', e => { if (S.aba === 'escanear' && e.clipboardData?.files.length) receber(e.clipboardData.files); });
@@ -328,7 +481,7 @@
     if (S.vaga === 'lavagem' && !lav) S.vaga = 'todas';
     $('#vagas').innerHTML = todas.length ? [{ id: 'todas', nome: 'Todas', n: todas.length }, ...VAGAS.map(v => ({ ...v, n: n(v.id) })), { id: 'lavagem', nome: 'Na lavagem', n: lav }].filter(v => v.n).map(v => `<button class="chip" data-a="vaga" data-id="${v.id}" aria-pressed="${v.id === S.vaga}">${v.nome} <small>${v.n}</small></button>`).join('') : '';
     const q = semAcento($('#busca').value.trim()), o = $('#ordem').value;
-    let l = todas.filter(p => (S.vaga === 'todas' || (S.vaga === 'lavagem' ? p.lavando : Motor.vagaDe(p) === S.vaga)) && (!q || q.split(/\s+/).every(t => semAcento([p.nome, TIPO[p.tipo].nome, p.estampa, ...p.cores.map(c => COR[c.id].nome), ...p.estilos].join(' ')).includes(t))));
+    let l = todas.filter(p => (S.vaga === 'todas' || (S.vaga === 'lavagem' ? p.lavando : Motor.vagaDe(p) === S.vaga)) && (!q || q.split(/\s+/).every(t => semAcento([p.nome, TIPO[p.tipo].nome, p.estampa, p.ficha?.marca, p.ficha?.codigo, p.ficha?.produto, ...p.cores.map(c => COR[c.id].nome), ...p.estilos].join(' ')).includes(t))));
     const tomDe = p => { const c = p.cores[0]; return COR[c.id].neutro === 1 ? 1000 - Motor.luz(c) * 100 : Motor.matiz(c); };
     l = [...l].sort(o === 'cor' ? (a, b) => tomDe(a) - tomDe(b) : o === 'paradas' ? (a, b) => (a.ultimo || '').localeCompare(b.ultimo || '') : (a, b) => (b.criado || 0) - (a.criado || 0));
     $('#grade').innerHTML = l.map(p => { const d = Motor.diasDesde(p.ultimo, hoje()); return `<button class="item${p.lavando ? ' lav' : ''}" data-a="abrir-peca" data-id="${esc(p.id)}"><span class="q">${fig(p)}</span><span><b>${esc(p.nome)}</b><small>${pontos(p)}${p.lavando ? 'Na lavagem' : d === null ? 'Nova no app' : d === 0 ? 'Em uso hoje' : `Usada há ${plural(d, 'dia', 'dias')}`}</small></span></button>`; }).join('');
@@ -374,6 +527,7 @@ Responda só com JSON: {"looks":[{"pecas":[3,11,16],"titulo":"até 4 palavras","
   // ---------- avisos e cliques ----------
   let relogio = 0;
   function avisar(t, nome, f) { clearTimeout(relogio); const a = $('#aviso'); a.innerHTML = `<div><span>${esc(t)}</span>${nome ? `<button>${esc(nome)}</button>` : ''}</div>`; const b = a.querySelector('button'); if (b) b.onclick = () => { a.innerHTML = ''; f(); }; relogio = setTimeout(() => { a.innerHTML = ''; }, nome ? 7000 : 4200); }
+  const nova = () => ({ nome: '', tipo: 'camiseta', cores: [{ id: 'branco', hex: COR.branco.hex, p: 1 }], estampa: 'lisa', formal: 2, calor: 1, estilos: ['casual', 'street'] });
   const rasc = id => S.fila.flatMap(f => f.rascs).find(r => r.id === id);
   const A = {
     momento: id => { S.momento = id; lembrar(); recalcular(); }, clima: id => { S.clima = id; lembrar(); recalcular(); }, chuva: () => { S.chuva = !S.chuva; lembrar(); recalcular(); },
@@ -388,7 +542,7 @@ Responda só com JSON: {"looks":[{"pecas":[3,11,16],"titulo":"até 4 palavras","
     usar: () => usar(S.lista[S.i]),
     salvar: () => { const l = S.lista[S.i], era = S.looks[idLook(l)]?.salvo; guardarLook(l, () => ({ salvo: !era })); gostar(l, era ? -1 : 1); desenharPainel(); if (!era) avisar('Look salvo.', 'Ver salvos', () => { location.hash = 'salvos'; }); },
     nao: () => { const l = S.lista[S.i], i = S.i; gostar(l, -1); S.lista.splice(i, 1); S.i = Math.min(i, S.lista.length - 1); if (!S.lista.length) recalcular(); else { desenharLook(true); $('#trilho').scrollLeft = S.i * $('#trilho').clientWidth; } avisar('Anotado. Essa dupla vai aparecer menos.', 'Desfazer', () => { gostar(l, 1); S.lista.splice(i, 0, l); S.i = i; desenharLook(true); $('#trilho').scrollLeft = i * $('#trilho').clientWidth; }); },
-    manual: () => folhaPeca({ nome: '', tipo: 'camiseta', cores: [{ id: 'branco', hex: COR.branco.hex, p: 1 }], estampa: 'lisa', formal: 2, calor: 1, estilos: ['casual', 'street'] }, { avulsa: true }),
+    manual: () => folhaPeca(nova(), { avulsa: true, loja: true }), etiqueta: id => { const f = S.fila.find(f => f.id === id); if (f) { folhaPeca({ ...nova(), ficha: f.etiqueta }, { avulsa: true, loja: true, de: id }); $('#e-painel').scrollIntoView({ block: 'start' }); } },
     rascunho: id => { const r = rasc(id); if (r) folhaPeca(r.p, r); }, descartar: id => { for (const f of S.fila) f.rascs = f.rascs.filter(r => r.id !== id); S.fila = S.fila.filter(f => f.estado !== 'pronta' || f.rascs.length); desenharFila(); },
     denovo: id => { const f = S.fila.find(f => f.id === id); if (f) { f.estado = 'espera'; f.rascs = []; f.denovo = false; desenharFila(); trabalhar(); } }, 'tirar-foto': id => { S.fila = S.fila.filter(f => f.id !== id); desenharFila(); }, 'guardar-todas': guardarTodas,
     vaga: id => { S.vaga = id; desenharRoupas(); }, 'limpar-tudo': () => { for (const p of S.pecas.filter(p => p.lavando)) porPeca({ ...p, lavando: false }).catch(() => {}); avisar('Tudo de volta ao guarda-roupa.'); },
@@ -416,7 +570,7 @@ Responda só com JSON: {"looks":[{"pecas":[3,11,16],"titulo":"até 4 palavras","
     const c = window.claude?.use ? window.claude : null, use = n => c.use(n).catch(() => null);
     const semDados = () => { abriu(); S.semBanco = true; $('#recado').hidden = false; $('#recado').textContent = 'Aqui nada fica salvo. Abra o app pelo Claude, com a sua conta, para guardar suas roupas.'; mudou(); };
     if (!c) return semDados();
-    prontoClaude = Promise.race([new Promise(r => setTimeout(r, 12000)), use('sample').then(async s => { if (s && (await s.limits().catch(() => null))?.images) S.claude = s; else if (s) S.claude = null; if (S.pronto) desenharLook(true); })]);
+    prontoClaude = Promise.race([new Promise(r => setTimeout(r, 12000)), use('sample').then(async s => { const l = s && await s.limits().catch(() => null); S.claude = l?.images ? s : null; S.busca = !!(l?.images && l.webSearch); if (S.pronto) desenharLook(true); })]);
     use('assets').then(a => { B.assets = a; });
     const espera = setTimeout(() => { S.demora = true; if (!S.pronto) desenharLook(); }, 10000);
     const [db, user] = await Promise.all([use('db'), use('user')]), id = await user?.id().catch(() => null);
@@ -434,7 +588,7 @@ Responda só com JSON: {"looks":[{"pecas":[3,11,16],"titulo":"até 4 palavras","
   }
   function comecar(d) {
     if (d?.aba) { Object.assign(S, { vaga: d.vaga || 'todas', fixas: d.fixas || [] }); $('#pedido').value = d.pedido || ''; $('#busca').value = d.busca || ''; }
-    $('#visor').innerHTML = desenho(EXEMPLOS[2]) + '<div class="mira"></div>';
+    $('#visor').innerHTML = fig(EXEMPLOS[2]) + '<div class="mira"></div>'; $('#lojas').innerHTML = LOJAS.map(n => `<option value="${esc(n)}">`).join('');
     desenharFiltros(); irPara(); desenharLook(); ligar();
   }
   const hot = window.claude?.hot;

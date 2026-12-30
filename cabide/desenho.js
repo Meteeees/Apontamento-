@@ -31,6 +31,9 @@
     bolsa: { v: [92, 104], f: 'M14 30 Q14 12 46 12 Q78 12 78 30 L84 90 Q84 99 74 99 H18 Q8 99 8 90Z', s: 'M58 0 Q70 50 64 104 H92 V0Z', d: () => `<path d="M34 14 Q34 3 46 3 Q58 3 58 14" fill="none" stroke="#000" stroke-opacity=".55" stroke-width="4"/><path d="M12 42 Q46 50 80 42 M20 62 H72 V88 H20Z M20 70 H72" ${traco}/><path d="M18 34 L15 56" ${claro}/>` },
     joia: { v: [84, 84], f: 'M42 58 L50 67 L42 79 L34 67Z', s: 'M42 58 L50 67 L42 79Z', d: a => `<path d="M8 6 Q12 56 42 58 Q72 56 76 6" fill="none" stroke="${a}" stroke-width="3.600" stroke-dasharray="1 4.200" stroke-linecap="round"/>` },
   };
+  // Camisa de manga curta: só usada quando a etiqueta ou a loja diz que a manga é curta.
+  F.camisacurta = { v: [120, 112], f: CURTA + ' L60 20Z', s: 'M76 0 Q84 60 74 112 H120 V0Z', d: a => `<path d="M45 7 L60 21 L48 35 L37 12Z M75 7 L60 21 L72 35 L83 12Z" fill="${a}"/><path d="M45 7 L60 21 L48 35 L37 12Z M75 7 L60 21 L72 35 L83 12Z M57 26 V107 M63 26 V107 M30 45 L27 22 M90 45 L93 22 M69 46 H83 V59 L76 63 L69 59Z" ${traco}/><g fill="#fff" fill-opacity=".85">${[34, 50, 66, 82, 98].map(y => `<circle cx="60" cy="${y}" r="1.500"/>`).join('')}</g>` };
+  const forma = p => { const m = p.ficha?.manga; return F[m === 'longa' && ['camiseta', 'polo'].includes(p.tipo) ? 'sueter' : m === 'curta' && p.tipo === 'camisa' ? 'camisacurta' : p.tipo] || F.camiseta; };
   let n = 0;
   function padrao(id, tipo, b, c) {
     if (tipo === 'listras') return `<pattern id="${id}" width="12" height="12" patternUnits="userSpaceOnUse"><path d="M0 3H12" stroke="${b}" stroke-width="4"/></pattern>`;
@@ -41,7 +44,7 @@
   }
   const seguro = h => /^#[0-9a-f]{6}$/i.test(h) ? h : '#888888';
   function desenho(p, pos = 'xMidYMid') {
-    const t = F[p.tipo] || F.camiseta, id = 'd' + (++n), [w, h] = t.v, cs = (p.cores || []).map(c => seguro(c.hex));
+    const t = forma(p), id = 'd' + (++n), [w, h] = t.v, cs = (p.cores || []).map(c => seguro(c.hex));
     const a = cs[0] || '#888888', b = cs[1] || a, c = cs[2] || b;
     const lisoB = p.estampa && p.estampa !== 'lisa' && b === a ? '#ffffff' : b;
     const pad = padrao(id + 'p', p.estampa, lisoB, c);
@@ -51,6 +54,17 @@
     const corpo = t.par ? `<g transform="translate(16 0) scale(.94)">${um}<path d="${t.f}" fill="#000" fill-opacity=".16"/></g><g transform="translate(0 ${h - 64 > 0 ? 10 : 6})">${um}</g>` : um;
     return `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="${pos} meet" aria-hidden="true"><defs><clipPath id="${id}c"><path d="${t.f}"/></clipPath>${pad}</defs>${corpo}</svg>`;
   }
-  const proporcao = p => { const v = (F[p.tipo] || F.camiseta).v; return v[0] / v[1]; };
-  Object.assign(window, { desenho, proporcao });
+  const LARGO = { justa: .91, reta: 1, larga: 1.1, oversized: 1.2 };
+  // Molde para o modelo 3D: só a forma e os detalhes, sem sombra nem contorno, e um pé só do par. Devolve um <img> pronto.
+  async function molde(p) {
+    const t = forma(p), par = t.par; t.par = 0; const caixa = document.createElement('div'); try { caixa.innerHTML = desenho(p); } finally { t.par = par; }
+    const v = caixa.firstChild, k = 520 / Math.max(...t.v);
+    v.querySelectorAll('[stroke="#fff"][stroke-opacity=".34"]').forEach(e => e.remove());
+    v.querySelector(':scope > [clip-path]')?.remove(); v.querySelector(':scope > [stroke="#1d1428"]')?.remove();
+    v.querySelectorAll('[stroke-opacity=".28"]').forEach(e => e.setAttribute('stroke-opacity', '.4'));
+    v.setAttribute('width', Math.round(t.v[0] * k)); v.setAttribute('height', Math.round(t.v[1] * k));
+    const img = new Image(); img.src = 'data:image/svg+xml,' + encodeURIComponent(new XMLSerializer().serializeToString(v)); await img.decode();
+    return { img, prop: t.v[0] / t.v[1] * (TIPO[p.tipo]?.vaga === 'acc' || TIPO[p.tipo]?.vaga === 'pes' ? 1 : LARGO[p.ficha?.modelagem] || 1), par: !!par };
+  }
+  Object.assign(window, { desenho, molde });
 }

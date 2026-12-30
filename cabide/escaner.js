@@ -29,7 +29,7 @@
   const PEDIDO = () => `Você cataloga roupas a partir de fotos, para um app de guarda-roupa.
 A imagem anexa é uma foto tirada pela pessoa. Liste cada peça de roupa, calçado ou acessório que seja assunto da foto, no máximo 8. Ignore fundo, cama, cabide, móveis e roupa que mal aparece. Um par de calçados é uma peça só. Se alguém estiver vestindo, liste as peças que a pessoa veste.
 Responda só com JSON, neste formato:
-{"pecas":[{"tipo":"camiseta","nome":"Camiseta listrada azul","cores":["marinho","branco"],"estampa":"listras","formal":2,"calor":1,"estilos":["casual"],"caixa":[120,80,870,910],"giro":0}]}
+{"pecas":[{"tipo":"camiseta","nome":"Camiseta listrada azul","cores":["marinho","branco"],"estampa":"listras","formal":2,"calor":1,"estilos":["casual"],"modelagem":"reta","manga":"curta","marca":"","vestida":false,"caixa":[120,80,870,910],"giro":0}],"etiqueta":null}
 Regras de cada campo:
 - tipo: um destes códigos: ${TIPOS.map(t => `${t.id} (${t.nome})`).join(', ')}. Calça que não é jeans é "calca". Moletom com zíper aberto na frente é "jaqueta".
 - nome: em português, até 4 palavras, com o tipo e o que diferencia a peça.
@@ -38,9 +38,13 @@ Regras de cada campo:
 - formal: 1 treino, 2 casual, 3 arrumado, 4 social, 5 gala.
 - calor: quanto a peça esquenta: 1 leve, 2 média, 3 quente.
 - estilos: de 1 a 3 destes: ${ESTILOS.map(e => e.id).join(', ')}.
+- modelagem: ${MODELAGENS.map(m => m.id).join(', ')}, pelo corte da peça. manga: ${MANGAS.map(m => m.id).join(', ')}. Use "" quando não se aplica.
+- marca: só se o nome ou o logotipo aparece na foto; senão "".
+- vestida: true se alguém está usando a peça.
 - caixa: retângulo justo em volta da peça inteira, [esquerda, topo, direita, base], de 0 a 1000 em cada eixo da imagem.
 - giro: quantos graus girar a imagem no sentido horário para a peça ficar de pé: 0, 90, 180 ou 270.
-Se não houver roupa na foto, responda {"pecas":[]}.`;
+- etiqueta: se aparece uma etiqueta que dá para ler, {"marca":"","codigo":"","ean":"","tamanho":"","composicao":"","cor":""}, copiando sem adivinhar. "codigo" é a referência do produto e "ean" são os números do código de barras. Senão, null.
+Se a foto for só da etiqueta, ou se não houver roupa nela, "pecas" fica [].`;
 
   const dentro = (v, a, b, padrao) => Number.isFinite(+v) ? Math.max(a, Math.min(b, +v)) : padrao;
   function limpar(p) { // só passa o que está nas listas do app
@@ -53,13 +57,13 @@ Se não houver roupa na foto, responda {"pecas":[]}.`;
       tipo: p.tipo, nome: String(p.nome || t.nome).slice(0, 40), nomesCor: cores,
       estampa: ESTAMPAS.some(e => e.id === p.estampa) ? p.estampa : 'lisa',
       formal: Math.round(dentro(p.formal, 1, 5, t.formal)), calor: Math.round(dentro(p.calor, 1, 3, t.calor)),
-      estilos: estilos.length ? estilos : t.estilos.slice(0, 2), caixa: cx4, giro: [90, 180, 270].includes(+p.giro) ? +p.giro : 0,
+      estilos: estilos.length ? estilos : t.estilos.slice(0, 2), modelagem: MODELAGENS.some(m => m.id === p.modelagem) ? p.modelagem : '', manga: MANGAS.some(m => m.id === p.manga) ? p.manga : '', marca: String(p.marca || '').slice(0, 40), vestida: p.vestida === true, caixa: cx4, giro: [90, 180, 270].includes(+p.giro) ? +p.giro : 0,
     };
   }
   async function reconhecer(sample, foto) {
     const img = await blobDe(reduzir(foto, 1024), 'image/jpeg', .85);
     const r = await sample.json(PEDIDO(), { images: [img] });
-    return (Array.isArray(r) ? r : r?.pecas || []).map(limpar).filter(Boolean).slice(0, 8);
+    return { pecas: (Array.isArray(r) ? r : r?.pecas || []).map(limpar).filter(Boolean).slice(0, 8), etiqueta: Loja.limparEtiqueta(r?.etiqueta) };
   }
 
   // ---------- recorte ----------
@@ -188,5 +192,5 @@ Se não houver roupa na foto, responda {"pecas":[]}.`;
     const corte = await recortar(inteira), lidas = lerCores(corte || inteira);
     return { inteira, corte, modo: corte ? 'recorte' : 'foto', fig: await figura(corte || inteira, !!corte), cores: juntarCores(info?.nomesCor, lidas) };
   }
-  window.Escaner = { abrir, girar, reconhecer, prepararPeca, figura, limpar, juntarCores, lerCores, recortar, set aoAndar(f) { aoAndar = f; } };
+  window.Escaner = { abrir, reduzir, blobDe, girar, reconhecer, prepararPeca, figura, limpar, juntarCores, lerCores, recortar, set aoAndar(f) { aoAndar = f; } };
 }

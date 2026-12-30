@@ -10,8 +10,8 @@ window.criarSimulado = (inicial = {}) => {
   };
   const blobs = window.__blobs = {};
   const sample = async () => ({ text: '', truncated: false });
-  sample.limits = async () => ({ maxPromptBytes: 262144, images: { maxCount: 5, maxInputBytes: 2e7, mediaTypes: ['image/jpeg'] } });
-  sample.json = async (texto, o) => { log.pediu.push({ texto, imagens: o?.images?.length || 0, bytes: o?.images?.[0]?.size }); const r = window.__respostas.shift(); if (r?.code) throw r; return r; };
+  sample.limits = async () => ({ maxPromptBytes: 262144, images: { maxCount: 5, maxInputBytes: 2e7, mediaTypes: ['image/jpeg'] }, webSearch: { maxSearches: 5 } });
+  sample.json = async (texto, o) => { log.pediu.push({ texto, imagens: o?.images?.length || 0, bytes: o?.images?.[0]?.size, web: !!o?.webSearch }); const r = window.__respostas.shift(); if (r?.code) throw r; return r; };
   const cap = { db, sample, user: { id: async () => 'u_teste' }, assets: { upload: async b => { const id = 'foto' + (++log.subiu); blobs[id] = b; return { id, url: '/_blob/' + id }; }, delete: async id => { delete blobs[id]; } } };
   window.__docs = docs; window.claude = { use: async n => cap[n] || null };
 };
