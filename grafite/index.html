@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Grafite</title>
+<meta name="claude:search" content="Treino de caligrafia cursiva para tablet com caneta. A pessoa escreve com um lápis realista sobre papel pautado, recebe nota e dica para cada letra, joga quatro jogos de traço e acompanha a evolução da própria letra. Visual de noite, roxo escuro com dourado e folha clara. Também é um app de caligrafia, um caderno de letra cursiva ou um handwriting trainer.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#110c16">
+<link rel="icon" href="icone.svg" type="image/svg+xml">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body data-tela="inicio">
+<header class="topo">
+  <button class="icone" id="voltar" aria-label="Sair e voltar ao início" hidden><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+  <b class="nome" id="nome">Grafite</b>
+  <div class="marcha" id="marcha" aria-hidden="true"></div>
+  <div class="acoes">
+    <span class="vidas" id="vidas" hidden></span>
+    <button class="icone" id="bsom" aria-pressed="true" aria-label="Som"><svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18V6L7.5 9.5z"/><path class="on" d="M15.5 9a4 4 0 010 6M18 6.5a8 8 0 010 11"/><path class="off" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button>
+    <button class="icone" id="bcheia" aria-label="Tela cheia"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+    <button class="icone" id="bajustes" aria-label="Ajustes"><svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg></button>
+  </div>
+</header>
+<main id="mesa">
+  <nav id="trilho" aria-label="Lápis e borracha"></nav>
+  <section id="meio">
+    <div id="faixa">
+      <div class="dito"><h1 id="titulo">Grafite</h1><p id="fala" aria-live="polite"></p></div>
+      <output id="nota" hidden></output>
+      <div id="botoes"><button class="botao" id="bver"><span>Ver de novo</span></button><button class="botao" id="brefaz"><span>Refazer</span></button><button class="botao" id="bpronto"><span>Pronto</span></button><span class="fila" id="opcoes"></span></div>
+    </div>
+    <div id="papel"><p class="carrega" id="carrega">Preparando o papel…</p></div>
+  </section>
+  <aside id="lado"></aside>
+</main>
+<section id="pagina" hidden tabindex="-1"></section>
+<script type="module" src="app.js"></script>
+</body>
+</html>
