@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Cabide</title>
+<meta name="claude:search" content="Guarda-roupa digital: a pessoa fotografa as roupas, o app recorta cada peça, reconhece tipo, cor e estilo e monta o melhor look para o momento e o clima. Tela roxa de noite com detalhes dourados e um palco lilás onde as peças aparecem montadas. Também chamado de montador de looks, closet virtual ou stylist de roupas.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Goldman:wght@400;700&display=swap">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<header class="topo">
+  <div class="faixa">
+    <strong class="nome">Cabide</strong>
+    <nav id="abas" aria-label="Partes do app">
+      <a href="#look"><svg viewBox="0 0 24 24"><path d="M12 8V6.500a2 2 0 1 1 2-2M12 8 3 15.500A1.500 1.500 0 0 0 4 18h16a1.500 1.500 0 0 0 1-2.500Z"/></svg><span>Look</span></a>
+      <a href="#escanear"><svg viewBox="0 0 24 24"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M7 12h10"/></svg><span>Escanear</span></a>
+      <a href="#roupas"><svg viewBox="0 0 24 24"><path d="M8 4 3 7l2 4 2-1v10h10V10l2 1 2-4-5-3a4 4 0 0 1-8 0Z"/></svg><span>Roupas</span></a>
+      <a href="#salvos"><svg viewBox="0 0 24 24"><path d="M6 4h12v16l-6-4-6 4Z"/></svg><span>Salvos</span></a>
+    </nav>
+  </div>
+</header>
+<p id="recado" class="recado" hidden></p>
+
+<main>
+  <section id="v-look">
+    <div class="filtros">
+      <div id="momentos" class="rolo" role="group" aria-label="Momento"></div>
+      <div id="climas" class="rolo" role="group" aria-label="Clima"></div>
+      <div id="fixas" class="rolo" hidden></div>
+    </div>
+    <div class="mesa">
+      <div class="cena">
+        <div id="trilho" class="trilho" tabindex="0" role="group" aria-label="Looks sugeridos. Use as setas para passar."></div>
+        <span id="conta" class="conta" aria-live="polite"></span>
+        <div class="passo" id="passo">
+          <button class="redondo" id="ant" aria-label="Look anterior"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>
+          <button class="redondo" id="prox" aria-label="Próximo look"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
+        </div>
+      </div>
+      <div class="lado">
+        <div id="painel"></div>
+        <form id="ideia" class="painel" hidden>
+          <h2>Tem uma ocasião específica?</h2>
+          <label for="pedido">Conte em uma frase. O Claude escolhe entre as suas roupas.</label>
+          <textarea id="pedido" rows="2" maxlength="400" placeholder="Ex.: churrasco à noite, quero ir arrumado sem exagero"></textarea>
+          <button class="btn" id="pedir">Pedir ao Claude</button>
+          <p id="ideia-estado" class="apoio" role="status"></p>
+        </form>
+      </div>
+    </div>
+  </section>
+
+  <section id="v-escanear" hidden>
+    <div class="escaner">
+      <div id="visor" class="visor" aria-hidden="true"></div>
+      <div class="escaner-texto">
+        <h1>Fotografe suas roupas</h1>
+        <p>O app recorta a peça, reconhece o tipo e lê as cores. Pode ter mais de uma na mesma foto.</p>
+        <div class="acoes">
+          <label class="btn chanfro" id="b-camera"><input type="file" id="camera" accept="image/*" capture="environment">Tirar foto</label>
+          <label class="btn"><input type="file" id="galeria" accept="image/*" multiple>Escolher da galeria</label>
+          <button class="btn liso" data-a="manual">Cadastrar sem foto</button>
+        </div>
+        <ul class="dicas"><li>Estique a peça na cama ou no chão, inteira na foto.</li><li>Use fundo de uma cor só e luz do dia, sem flash.</li><li>Fotografe os dois pés do calçado juntos, de lado.</li></ul>
+      </div>
+    </div>
+    <div id="fila"></div>
+  </section>
+
+  <section id="v-roupas" hidden>
+    <div class="titulo"><div><h1 id="r-titulo">Suas roupas</h1><p id="r-resumo" class="apoio"></p></div><a class="btn" href="#escanear">Escanear mais</a></div>
+    <div class="busca"><input id="busca" type="search" placeholder="Buscar por nome, cor ou estilo" aria-label="Buscar roupa"><select id="ordem" aria-label="Ordem"><option value="novas">Mais novas</option><option value="cor">Por cor</option><option value="paradas">Paradas há mais tempo</option></select></div>
+    <div id="vagas" class="rolo" role="group" aria-label="Tipo de peça"></div>
+    <div id="grade" class="grade"></div>
+  </section>
+
+  <section id="v-salvos" hidden><div id="salvos"></div></section>
+</main>
+
+<dialog id="folha" aria-labelledby="folha-t"><div id="folha-c"></div></dialog>
+<div id="aviso" role="status"></div>
+
+<script src="dados.js"></script>
+<script src="motor.js"></script>
+<script src="desenho.js"></script>
+<script src="escaner.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
