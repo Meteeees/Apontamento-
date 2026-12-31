@@ -62,6 +62,12 @@ test('vazio: céu branco sem assunto não passa por foto boa', () => {
   const v = quadro((x, y) => y < 0.92 ? [214, 214, 214] : [60 + xadrez(x, y), 60, 60]), c = decidirCena(v, SENS, 40), q = melhorQuadro(c, v, OP), a = avaliar(c, v, SENS, q, OP); assert.ok(a.nota < 72, `nota ${a.nota}`);
 });
 
+test('barco cortado na lateral pede giro para o lado dele, e o recorte não corta barco inteiro', () => {
+  const v = mar(0.55), barco = (x, conf = 0.45) => [{ nome: 'boat', conf, box: { x, y: 0.4, w: 0.26, h: 0.3 } }], ve = () => { const c = decidirCena(v, SENS, 40), q = melhorQuadro(c, v, OP); return { q, a: avaliar(c, v, SENS, q, OP) }; }; v.classes.agua = 0.8;
+  for (const [x, id] of [[0.74, 'corta_dir'], [0, 'corta_esq']]) { v.objetos = barco(x); const { q, a } = ve(), fora = x ? q.x + q.w < 0.76 : q.x > 0.24; assert.ok(fora || a.dicas.some(d => d.id === id), `${id}: ou pede o giro, ou deixa o barco fora do recorte`); const f = avaliar(decidirCena(v, SENS, 40), v, SENS, { x: 0, y: 0, w: 1, h: 1, escala: 1, nota: 0.8, partes: {} }, { ...OP, escMax: 1 }); assert.ok(f.dicas.some(d => d.id === id) && f.partes.quadro <= 0.66, `${id} com o quadro inteiro`); } v.objetos = [{ nome: 'person', conf: 0.39, box: { x: 0.03, y: 0.64, w: 0.97, h: 0.34 } }]; assert.ok(!ve().a.dicas.some(d => d.id.startsWith('corta')), 'reflexo não é gente');
+  v.objetos = barco(0.62); const { q } = ve(); assert.ok(q.x <= 0.63 && q.x + q.w >= 0.87, `recorte ${q.x.toFixed(2)} a ${(q.x + q.w).toFixed(2)}`);
+});
+
 test('cena: vulto pequeno e duvidoso não vira pessoa; gente de verdade vira', () => {
   const v = mar(0.5), p = (conf, box) => ({ nome: 'person', conf, box }); v.objetos = [p(0.52, { x: 0.85, y: 0.7, w: 0.13, h: 0.29 })]; assert.equal(organizar(v).pessoas.length, 0);
   v.objetos = [p(0.8, { x: 0.45, y: 0.5, w: 0.08, h: 0.2 })]; v.classes.agua = 0.6; assert.equal(decidirCena(v, SENS, 40).tipo, 'cenario');

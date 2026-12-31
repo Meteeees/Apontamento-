@@ -89,6 +89,10 @@ function assunto(C, c, v, esc, rx, ry) {
   return junta({ tamanho: tam, altura: alt, lado, borda: lim(borda) }, { tamanho: 0.32, altura: 0.2, lado: 0.24, borda: 0.24 }, esc, 0.025);
 }
 
+const COISA = new Set(['boat', 'car', 'bus', 'truck', 'train', 'airplane', 'bicycle', 'motorcycle', 'person', 'dog', 'cat', 'horse', 'cow', 'sheep', 'bird', 'bench', 'umbrella', 'chair', 'surfboard', 'kite']);
+/** Coisas reconhecidas na cena que o olho estranha ver pela metade: barco, carro, banco, bicho. */
+export const coisas = v => (v.objetos || []).filter(o => COISA.has(o.nome) && o.conf >= (o.nome === 'person' ? 0.6 : 0.38) && o.box.w < 0.7 && o.box.w * o.box.h > 0.012 && o.box.w * o.box.h < 0.4);
+
 function aberta(C, c, v, esc, rx, ry) {
   const hz = v.horizonte, m = v.massa; let alt = 0.7, lado = 0.75;
   if (hz.forca > 0.2) {
@@ -101,7 +105,9 @@ function aberta(C, c, v, esc, rx, ry) {
   if (v.fuga.forca > 0.45) { const x = rx(v.fuga.x); lado = Math.max(sino(x - 0.5, 0.06), sino(x - 0.36, 0.05) * 0.95, sino(x - 0.64, 0.05) * 0.95); }
   else if (v.simetria.forca > 0.6) lado = sino(rx(v.simetria.x) - 0.5, 0.06);
   else if (m.forca > 0.35 && m.area < 0.22) { const x = rx(m.cx); lado = Math.max(sino(x - 0.34, 0.06), sino(x - 0.66, 0.06), sino(x - 0.5, 0.06) * 0.72); lado = 0.7 * (1 - m.forca) + lado * m.forca; }
-  const borda = 1 - pesoNaBorda(C, v) * 0.5;
+  let borda = 1 - pesoNaBorda(C, v) * 0.5;
+  for (const { box: b } of coisas(v)) { const x0 = rx(b.x), x1 = rx(b.x + b.w), y0 = ry(b.y), y1 = ry(b.y + b.h); if (x1 > 0.02 && x0 < 0.98 && y1 > 0.02 && y0 < 0.98 && (x0 < -0.01 || x1 > 1.01 || y0 < -0.01 || y1 > 1.01)) borda -= 0.5; } // o recorte não corta o barco ao meio
+  borda = lim(borda);
   return junta({ tamanho: 1, altura: alt, lado, borda }, { tamanho: 0.12, altura: 0.38, lado: 0.32, borda: 0.18 }, esc, 0.22);
 }
 

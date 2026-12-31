@@ -1,6 +1,6 @@
 /* O fotógrafo: dá a nota da foto antes do clique e escolhe a única dica que mais melhora ela agora.
    Funções puras. Recebe a cena (cena.js), as medidas (leitura.js), os sensores e o recorte (enquadre.js). */
-import { melhorQuadro, vazio } from './enquadre.js';
+import { melhorQuadro, vazio, coisas } from './enquadre.js';
 
 const lim = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v;
 const G = 180 / Math.PI;
@@ -153,7 +153,8 @@ function notaQuadro(c, v, s, q, op, poe) {
   const e0 = b.x < 0.02, e1 = b.x + b.w > 0.98, falta = { pet: 0.5, grupo: 0.5, corpo: 0.3, veiculo: 0.35 }[c.tipo], lado = falta && e0 !== e1 && b.w > 0.15 ? (e0 ? -1 : 1) : 0;
   if (c.tipo === 'pet' && e0 && e1 && b.h < 0.94) { n = Math.min(n, 0.62); poe('afasta', 1, 0.5); } // corpo cortado dos dois lados; focinho que enche a tela pode
   if (lado) { const cx = q.x + q.w / 2; alvo = { x: cx + lado * 0.13, y: q.y + q.h / 2, dx: lado * 0.13, dy: 0 }; n = Math.min(n, 1 - falta * 0.75); poe(lado < 0 ? 'mira_esq' : 'mira_dir', 1, falta, { seta: lado < 0 ? 'esq' : 'dir' }); }
-  const larga = ['paisagem', 'mar', 'por_do_sol'].includes(c.tipo), tp = v.corta?.topo, ld = v.corta?.lado, cq = [q.x + q.w / 2, q.y + q.h / 2];
+  const larga = ['paisagem', 'mar', 'por_do_sol'].includes(c.tipo), tp = v.corta?.topo, cq = [q.x + q.w / 2, q.y + q.h / 2];
+  let ld = v.corta?.lado; if (larga && !ld) for (const { box: o } of coisas(v)) { const e = o.x < 0.025, d = o.x + o.w > 0.975; if (e !== d && (e ? q.x < o.x + o.w * 0.7 : q.x + q.w > o.x + o.w * 0.3)) { ld = { lado: e ? -1 : 1, larg: o.w }; break; } } // barco ou carro saindo pela lateral
   if (lado) { /* já resolvido acima */ }
   else if (tp && v.fuga.forca < 0.3 && (larga || (c.tipo === 'predio' && tp.larg < 0.62)) && q.y < 0.06) { // pico ou torre passando da borda de cima
     n = Math.min(n, 0.66); if (c.tipo === 'predio' || s.pitch > 24) poe('topo_predio', 1, 0.36); else { alvo = { x: cq[0], y: cq[1] - 0.16, dx: 0, dy: -0.16 }; poe('topo_cortado', 1, 0.45, { seta: 'cima' }); }
