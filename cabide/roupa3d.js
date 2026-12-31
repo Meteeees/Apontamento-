@@ -12,14 +12,19 @@
   // marcas de cada vértice (L): 1 = costas, 2 = dobra de dentro, 4 = manga (some embaixo de casaco)
   const VS = `#version 300 es
   precision highp float; layout(location=0) in vec3 p; layout(location=1) in vec2 n; layout(location=2) in vec2 a; layout(location=3) in vec2 k; layout(location=4) in vec4 m; layout(location=5) in vec2 f;
-  uniform vec3 lo, hi, esc, piv, mov, poe; uniform mat4 vp; uniform vec2 aj; out vec3 P, N; out vec2 A, K, F; flat out int M; flat out int L; out float D, Y;
+  uniform vec3 lo, hi, esc, piv, mov, poe, cn, rig; uniform vec4 cg; uniform mat4 vp; uniform vec2 aj; uniform int com; uniform highp sampler3D campo; out vec3 P, N, N0; out vec2 A, K, F, B; flat out int M; flat out int L; out float D, Y;
+  // campo da pessoa: para onde cada ponto do corpo padrão vai no corpo dela (só guarda a metade esquerda)
+  vec3 vai(vec3 q) { vec3 d = textureLod(campo, ((vec3(abs(q.x), q.yz) - cg.xyz) * cg.w + .5) / cn, 0.).xyz; return vec3(q.x < 0. ? -d.x : d.x, d.yz); }
   void main() { vec2 e = n; vec3 v = vec3(e, 1. - abs(e.x) - abs(e.y)); if (v.z < 0.) v.xy = (1. - abs(v.yx)) * vec2(v.x >= 0. ? 1. : -1., v.y >= 0. ? 1. : -1.);
     L = int(m.z + .5); N = normalize(v); vec3 q = mix(lo, hi, p) - N * ((L & 2) != 0 ? -aj.x : aj.x); Y = q.y;
     if (poe.z > 0. && (L & 4) == 0) { vec2 c = vec2(0., .016); q.xz = c + (q.xz - c) * mix(1., poe.z, smoothstep(poe.x, poe.y, q.y)); }
-    P = piv + (q - piv) * esc + mov; N = normalize(N / esc); A = a; K = k * 3.2767; F = f; M = int(m.x + .5); D = m.y / 160.; gl_Position = vp * vec4(P, 1.); gl_Position.z += aj.y * gl_Position.w; }`;
+    P = piv + (q - piv) * esc + mov; N0 = N = normalize(N / esc); B = P.xy;
+    if (com == 1) { float h = 1. / cg.w; vec3 X = vec3(h, 0., 0.), T = X.yxz, Z = X.yzx, a1 = 2. * X + vai(P + X) - vai(P - X), a2 = 2. * T + vai(P + T) - vai(P - T), a3 = 2. * Z + vai(P + Z) - vai(P - Z); N = normalize(N.x * cross(a2, a3) + N.y * cross(a3, a1) + N.z * cross(a1, a2)); P += vai(P); }
+    else if (com == 2) P += vec3(sign(P.x) * rig.x, rig.yz);
+    A = a; K = k * 3.2767; F = f; M = int(m.x + .5); D = m.y / 160.; gl_Position = vp * vec4(P, 1.); gl_Position.z += aj.y * gl_Position.w; }`;
   const FS = `#version 300 es
-  precision highp float; precision highp sampler2DArray; in vec3 P, N; in vec2 A, K, F; flat in int M; flat in int L; in float D, Y; out vec4 cor;
-  uniform sampler2D luz, est, foto; uniform sampler2DArray pano; uniform vec3 olho, poe; uniform vec4 peso, so; uniform float emax, amb, expo, idc; uniform int som; uniform vec3 dir[4];
+  precision highp float; precision highp sampler2DArray; in vec3 P, N, N0; in vec2 A, K, F, B; flat in int M; flat in int L; in float D, Y; out vec4 cor;
+  uniform sampler2D luz, est, foto; uniform sampler2DArray pano; uniform vec3 olho, poe; uniform vec4 peso, so; uniform float emax, amb, expo, idc; uniform int som; uniform highp int com; uniform vec3 dir[4];
   uniform vec3 mc[12]; uniform vec4 mp[12]; uniform vec4 mq[12]; uniform vec4 mr[12]; uniform vec4 estq, fq; uniform float estl, fotol; uniform vec3 forro;
   float til(vec2 t) { float v = texture(luz, (A + t) / vec2(3., 2.)).r; return v * v * emax; }
   vec3 est3(vec3 d, float k) { vec3 r = vec3(0.); for (int i = 0; i < 4; i++) r += peso[i] * exp(k * (dot(d, dir[i]) - 1.)); return r; }
@@ -28,13 +33,16 @@
   void main() {
     if ((L & 4) != 0 && som > 0) discard; if (poe.z > 0. && (L & 4) == 0 && Y < poe.y - .004) discard; if (idc > 0.) { cor = vec4(idc / 255., 0., 0., 1.); return; }
     vec3 V = normalize(olho - P), n = normalize(N); bool verso = !gl_FrontFacing; if (verso) n = -n; float nv = clamp(dot(n, V), 0., 1.);
-    vec4 q = mp[M], s = mq[M], t = mr[M]; vec3 base = mc[M]; float ao, E, sb = (1. - so.y * smoothstep(so.x - so.z, so.x, P.y)) * (1. - so.w * smoothstep(.015, .115, abs(P.x)));
+    vec4 q = mp[M], s = mq[M], t = mr[M]; vec3 base = mc[M]; float ao, E, sb = (1. - so.y * smoothstep(so.x - so.z, so.x, B.y)) * (1. - so.w * smoothstep(.015, .115, abs(B.x)));
     if (t.x > .5) { float w = fwidth(K.x) / .0031, u = fract(K.x / .0031); float dash = smoothstep(.0, .12, u) * smoothstep(.80, .66, u); float al = mix(dash, .62, clamp(w * 1.4 - .25, 0., 1.)) * smoothstep(1., .72, abs(K.y)); if (al < .02) discard; E = (dot(vec4(til(vec2(0, 0)), til(vec2(1, 0)), til(vec2(2, 0)), til(vec2(0, 1))), peso) + til(vec2(1, 1)) * amb) * sb; vec3 c = base * E * expo * (.82 + .3 * sqrt(max(0., 1. - K.y * K.y))); c = c / (1. + max(c - .82, 0.) * .9); cor = vec4(srgb(c) * al, al); return; }
     vec3 tc = texture(pano, vec3(K / q.y, q.x)).rgb; float desb = texture(luz, (A + vec2(2., 1.)) / vec2(3., 2.)).r;
     if (estl > .5 && t.y > .5) base = tom(texture(est, (K - estq.zw) * estq.xy).rgb);
     if (fotol > .5 && t.y > .5 && (L & 1) == 0 && !verso) { vec2 u = (F - fq.xy) * fq.zw; vec4 f = texture(foto, vec2(u.x, 1. - u.y)); vec2 z = step(abs(u - .5), vec2(.5)); base = mix(base, tom(f.rgb), f.a * z.x * z.y); }
     if (verso || (L & 2) != 0) { E = D; ao = clamp(D / 1.1, 0., 1.); if (verso) base = mix(base, forro, t.z); E = E * amb * 1.15 + .05; }
-    else { vec4 K4 = vec4(til(vec2(0, 0)), til(vec2(1, 0)), til(vec2(2, 0)), til(vec2(0, 1))); float a = til(vec2(1, 1)); E = dot(K4, peso) + a * amb; ao = clamp(a / (.62 + .34 * n.y), 0., 1.); }
+    else { vec4 K4 = vec4(til(vec2(0, 0)), til(vec2(1, 0)), til(vec2(2, 0)), til(vec2(0, 1))); float a = til(vec2(1, 1));
+      // a superfície virou com o corpo da pessoa: acerta a luz já calculada
+      if (com == 1) { vec3 n0 = normalize(N0), n1 = normalize(N); for (int i = 0; i < 4; i++) K4[i] *= clamp(pow((1.03 + dot(n1, dir[i])) / (1.03 + dot(n0, dir[i])), 2.4), .4, 1.9); a *= (2.2 + n1.y) / (2.2 + n0.y); }
+      E = dot(K4, peso) + a * amb; ao = clamp(a / (.62 + .34 * n.y), 0., 1.); }
     E *= sb; float cl = 1. + (tc.r - .5) * 2. * q.z; if (s.w > 0.) base = mix(base, min(base * 3.2 + .04, vec3(.93)), s.w * .62 * clamp(tc.g - .05 + desb * t.w, 0., 1.)); E /= 1. + max(E - 1.02, 0.) * .6;
     vec3 c = base * E * cl; c *= 1. + base * (1. - ao) * .9; // luz que volta dentro das dobras
     float ras = pow(1. - nv, 3.5); c += mix(vec3(1.), base, .35) * ras * q.w * (E * .55 + .06) * ao;
@@ -54,6 +62,7 @@
     const le = t => { let cod = 0, pri = 0, ind = 0; for (let n = 1; n < 16; n++) { if (!bn) { bb = src[p++]; bn = 8; } cod |= bb & 1; bb >>>= 1; bn--; const c = t.c[n]; if (cod - c < pri) return t.s[ind + cod - pri]; ind += c; pri = pri + c << 1; cod <<= 1; } throw new Error('modelo com defeito'); };
     const LB = [3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258], LE = [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0], DB = [1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193, 257, 385, 513, 769, 1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577], DE = [0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13];
     for (let fim = 0; !fim;) {
+      if (p >= src.length) throw new Error('modelo com defeito');
       fim = bits(1); const tipo = bits(2); let L, D;
       if (!tipo) { bb = bn = 0; const n = src[p] | src[p + 1] << 8; p += 4; out.set(src.subarray(p, p + n), o); p += n; o += n; continue; }
       if (tipo === 1) { const l = new Uint8Array(288).fill(8, 0, 144).fill(9, 144, 256).fill(7, 256, 280).fill(8, 280); L = arv(l); D = arv(new Uint8Array(30).fill(5)); }
@@ -62,9 +71,9 @@
     }
     return out;
   }
+  const abreZip = (z, tam) => { const s = atob(z), src = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) src[i] = s.charCodeAt(i); return infla(src, tam); };
   function malha({ z, n, ni, i32 }) { // desfaz a compactação: planos de bytes, zigue-zague e diferença entre vizinhos
-    const s = atob(z), src = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) src[i] = s.charCodeAt(i);
-    const V = { p: [Uint16Array, 3], n: [Int8Array, 2], a: [Uint16Array, 2], k: [Int16Array, 2], m: [Uint8Array, 4], f: [Uint16Array, 2], i: [i32 ? Uint32Array : Uint16Array, 1] }, tam = Object.entries(V).map(([k, [T, c]]) => T.BYTES_PER_ELEMENT * c * (k === 'i' ? ni : n)), b = infla(src, tam.reduce((x, y) => x + y)), r = {}; let o = 0;
+    const V = { p: [Uint16Array, 3], n: [Int8Array, 2], a: [Uint16Array, 2], k: [Int16Array, 2], m: [Uint8Array, 4], f: [Uint16Array, 2], i: [i32 ? Uint32Array : Uint16Array, 1] }, tam = Object.entries(V).map(([k, [T, c]]) => T.BYTES_PER_ELEMENT * c * (k === 'i' ? ni : n)), b = abreZip(z, tam.reduce((x, y) => x + y)), r = {}; let o = 0;
     for (const [k, [T, c]] of Object.entries(V)) {
       const q = k === 'i' ? ni : n, t = q * c, w = T.BYTES_PER_ELEMENT, a = r[k] = new T(t);
       for (let j = 0; j < c; j++) for (let i = 0, v = 0; i < q; i++) { let x = 0; for (let y = 0; y < w; y++) x |= b[o + y * t + j * q + i] << 8 * y; v += x >>> 1 ^ -(x & 1); a[i * c + j] = v; }
@@ -110,6 +119,11 @@
     const e = repete === 'espelho' ? gl.MIRRORED_REPEAT : repete ? gl.REPEAT : gl.CLAMP_TO_EDGE; gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, e); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, e); fino(gl.TEXTURE_2D); return t;
   }
 
+  // campo: { n: [x, y, z], o, h, d: Float32Array RGBA } -> textura 3D
+  function tex3(c) {
+    if (c.gl === gl) return c.t; const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_3D, t); gl.texImage3D(gl.TEXTURE_3D, 0, gl.RGBA16F, ...c.n, 0, gl.RGBA, gl.FLOAT, c.d); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_R, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_3D, k, v); c.gl = gl; return c.t = t;
+  }
+
   // ---------- câmera e luz ----------
   const AZ = [-40, 50, 140, 230], PES = [[-180, .40], [-130, .42], [-40, 1], [50, .34], [140, .42], [180, .40]], RAD = Math.PI / 180;
   const pesoEm = a => { a = ((a + 180) % 360 + 360) % 360 - 180; for (let i = 1; i < PES.length; i++) if (a <= PES[i][0]) { const [x0, y0] = PES[i - 1], [x1, y1] = PES[i], t = (a - x0) / (x1 - x0), s = t * t * (3 - 2 * t); return y0 + (y1 - y0) * s; } return .4; };
@@ -119,15 +133,16 @@
   function camera({ giro = 0, alto = 5, centro = [0, 1, 0], altura = 1, dist = 5.2 }, w, h) {
     const { x, y, z } = eixos(giro, alto), o = centro.map((c, i) => c + z[i] * dist), vi = new Float32Array([x[0], y[0], z[0], 0, x[1], y[1], z[1], 0, x[2], y[2], z[2], 0, -dt(x, o), -dt(y, o), -dt(z, o), 1]), n = dist - 1.6, f = dist + 1.6, t = altura / 2 / dist, pr = new Float32Array([1 / (t * w / h), 0, 0, 0, 0, 1 / t, 0, 0, 0, 0, -(f + n) / (f - n), -1, 0, 0, -2 * f * n / (f - n), 0]); return { vp: mult(pr, vi), o };
   }
-  // itens: [{ m, pele: { cores, est, foto, tec }, aj: [encolhe, afasta], esc, piv, mov, poe, semManga, so }]
+  // itens: [{ m, pele: { cores, est, foto, tec }, aj: [encolhe, afasta], esc, piv, mov, poe, semManga, so, campo (veste o corpo da pessoa) ou rig (só acompanha) }]
   function pintar(itens, cam, w, h, id) {
     gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); if (id) gl.disable(gl.BLEND); else gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.useProgram(prog);
     const c = camera(cam, w, h), g = cam.giro || 0; gl.uniformMatrix4fv(U.vp, false, c.vp); gl.uniform3fv(U.olho, c.o); gl.uniform4fv(U.peso, AZ.map(a => pesoEm(a - g))); gl.uniform3fv(U.dir, AZ.flatMap(a => { const r = a * RAD, e = 38 * RAD; return [Math.sin(r) * Math.cos(e), Math.sin(e), Math.cos(r) * Math.cos(e)]; })); gl.uniform1f(U.amb, .62); gl.uniform1f(U.expo, cam.expo || 1.02);
-    gl.uniform1i(U.luz, 0); gl.uniform1i(U.pano, 1); gl.uniform1i(U.est, 2); gl.uniform1i(U.foto, 3); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D_ARRAY, panos); const agora = performance.now();
-    itens.forEach(({ m, pele, aj, esc, piv, mov, poe, semManga, so }, n) => {
+    gl.uniform1i(U.luz, 0); gl.uniform1i(U.pano, 1); gl.uniform1i(U.est, 2); gl.uniform1i(U.foto, 3); gl.uniform1i(U.campo, 4); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D_ARRAY, panos); const agora = performance.now();
+    itens.forEach(({ m, pele, aj, esc, piv, mov, poe, semManga, so, campo, rig }, n) => {
       if (m.gl !== gl) return; const r = mods.get(m.nome); if (r) r.uso = agora;
       const cs = pele.cores.map(lin), principal = m.mats[0].t, C = [], Q = [], S = [], T = []; for (const k of m.mats) { const t = pele.tec && k.t === principal && !k.hex ? pele.tec : k.t, p = PANO[t] || PANO.liso, b = k.hex ? lin(k.hex) : cs[Math.min(k.c || 0, cs.length - 1)], f = k.esc ?? 1; C.push(...tom(b, p).map(v => v * f)); Q.push(Math.max(0, CAM.indexOf(p.k || t)), p.L * (k.L || 1), p.a * (k.a ?? 1), p.b * (k.b ?? 1)); S.push(p.e || 0, p.r || .5, p.m || 0, p.f || 0); T.push(k.t === 'linha' ? 1 : 0, k.est === 0 || k.hex ? 0 : 1, k.forro ?? 0, t === 'jeans' ? k.lav || .6 : 0); }
       gl.uniform3fv(U.mc, C); gl.uniform4fv(U.mp, Q); gl.uniform4fv(U.mq, S); gl.uniform4fv(U.mr, T); gl.uniform3fv(U.lo, m.lo); gl.uniform3fv(U.hi, m.hi); gl.uniform1f(U.emax, m.emax); gl.uniform2fv(U.aj, aj || [0, 0]); gl.uniform3fv(U.esc, esc || [1, 1, 1]); gl.uniform3fv(U.piv, piv || [0, 0, 0]); gl.uniform3fv(U.mov, mov || [0, 0, 0]); gl.uniform3fv(U.poe, poe || [0, 0, 0]); gl.uniform1i(U.som, semManga ? 1 : 0); gl.uniform4fv(U.so, so || [0, 0, 1, 0]); gl.uniform1f(U.idc, id ? n + 1 : 0);
+      gl.uniform1i(U.com, campo ? 1 : rig ? 2 : 0); if (rig) gl.uniform3fv(U.rig, rig); if (campo) { gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_3D, tex3(campo)); gl.uniform4fv(U.cg, [...campo.o, 1 / campo.h]); gl.uniform3fv(U.cn, campo.n); }
       const { est, foto } = pele, tx = (o, r) => { if (!o) return vazia; if (o.gl !== gl) { o.gl = gl; o.t = textura(o, r); } return o.t; };
       gl.uniform3fv(U.forro, lin(m.forro || '#8a8a8a')); gl.uniform1f(U.estl, est ? 1 : 0); gl.uniform4fv(U.estq, est ? [1 / est.L[0], 1 / est.L[1], est.o?.[0] || 0, est.o?.[1] || 0] : [1, 1, 0, 0]); gl.uniform1f(U.fotol, foto ? 1 : 0); gl.uniform4fv(U.fq, foto?.q || [0, 0, 1, 1]);
       gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, tx(est, est?.espelho ? 'espelho' : 'sim')); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, tx(foto)); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, m.luz); gl.bindVertexArray(m.vao); gl.drawElements(gl.TRIANGLES, m.ni, m.i32 ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, 0);
@@ -141,13 +156,23 @@
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const v = d[y * w + x] = b[((h - 1 - y) * w + x) * 4], c = cx[v - 1]; if (c) { c[0] = Math.min(c[0], x); c[1] = Math.min(c[1], y); c[2] = Math.max(c[2], x + 1); c[3] = Math.max(c[3], y + 1); c[4]++; } }
     return { w, h, d, caixas: cx.map(c => c[4] ? c : null) };
   }
+  // para onde o campo leva um ponto (a mesma conta da placa de vídeo)
+  function levar({ n: [a, b, c], o, h, d }, x, y, z) {
+    const s = x < 0 ? -1 : 1, p = Math.min(a - 1.001, Math.max(0, (Math.abs(x) - o[0]) / h)), q = Math.min(b - 1.001, Math.max(0, (y - o[1]) / h)), r = Math.min(c - 1.001, Math.max(0, (z - o[2]) / h)), i = p | 0, j = q | 0, k = r | 0, u = p - i, v = q - j, w = r - k, t = [0, 0, 0];
+    for (let e = 0; e < 8; e++) { const g = (e & 1 ? u : 1 - u) * (e & 2 ? v : 1 - v) * (e & 4 ? w : 1 - w), l = (((k + (e >> 2)) * b + j + (e >> 1 & 1)) * a + i + (e & 1)) * 4; t[0] += d[l] * g; t[1] += d[l + 1] * g; t[2] += d[l + 2] * g; } t[0] *= s; return t;
+  }
+  function pontos(it) { // onde a peça fica depois de vestida; guardado, porque a câmera consulta vários ângulos
+    if (it.pts) return it.pts; const { m, esc = [1, 1, 1], piv = [0, 0, 0], mov = [0, 0, 0], semManga, poe, campo, rig } = it, p = m.b.p, f = m.b.m, s = [0, 1, 2].map(k => (m.hi[k] - m.lo[k]) / 65535), r = [];
+    for (let i = 0; i < m.n; i += 2) {
+      if (semManga && f[i * 4 + 2] & 4) continue; const q = [0, 1, 2].map(k => m.lo[k] + p[i * 3 + k] * s[k]); if (poe && !(f[i * 4 + 2] & 4) && q[1] < poe[1]) continue; for (let k = 0; k < 3; k++) q[k] = piv[k] + (q[k] - piv[k]) * esc[k] + mov[k];
+      if (campo) { const d = levar(campo, ...q); q[0] += d[0]; q[1] += d[1]; q[2] += d[2]; } else if (rig) { q[0] += Math.sign(q[0]) * rig[0]; q[1] += rig[1]; q[2] += rig[2]; } r.push(q[0], q[1], q[2]);
+    } return it.pts = new Float32Array(r);
+  }
   // tamanho dos itens vistos de um ângulo: [esquerda, base, direita, topo] em metros, a partir de um centro
   function extensao(itens, giro, alto, centro = [0, 0, 0]) {
-    const { x, y, z } = eixos(giro, alto), r = [9, 9, -9, -9], D = 5.2;
-    for (const { m, esc = [1, 1, 1], piv = [0, 0, 0], mov = [0, 0, 0], semManga, poe } of itens) {
-      const p = m.b.p, f = m.b.m, s = [0, 1, 2].map(k => (m.hi[k] - m.lo[k]) / 65535);
-      for (let i = 0; i < m.n; i += 2) { if (semManga && f[i * 4 + 2] & 4) continue; const q = [0, 1, 2].map(k => m.lo[k] + p[i * 3 + k] * s[k]); if (poe && !(f[i * 4 + 2] & 4) && q[1] < poe[1]) continue; for (let k = 0; k < 3; k++) q[k] = piv[k] + (q[k] - piv[k]) * esc[k] + mov[k] - centro[k]; const per = D / (D - dt(z, q)), a = dt(x, q) * per, b = dt(y, q) * per; if (a < r[0]) r[0] = a; if (a > r[2]) r[2] = a; if (b < r[1]) r[1] = b; if (b > r[3]) r[3] = b; }
-    } return r;
+    const { x, y, z } = eixos(giro, alto), r = [9, 9, -9, -9], D = 5.2, q = [0, 0, 0];
+    for (const it of itens) { const p = pontos(it); for (let i = 0; i < p.length; i += 3) { for (let k = 0; k < 3; k++) q[k] = p[i + k] - centro[k]; const per = D / (D - dt(z, q)), a = dt(x, q) * per, b = dt(y, q) * per; if (a < r[0]) r[0] = a; if (a > r[2]) r[2] = a; if (b < r[1]) r[1] = b; if (b > r[3]) r[3] = b; } } return r;
   }
-  window.Roupa3D = { temGL, carregar, desenhar, mapa, extensao, eixos, PANO, aoPerder, get gl() { return gl; } };
+  const pacote = async nome => { const j = await pega(BASE + nome + '.json', r => r.json()); return { ...j, z: null, b: abreZip(j.z, j.t) }; };
+  window.Roupa3D = { temGL, carregar, desenhar, mapa, extensao, levar, pacote, eixos, PANO, aoPerder, get gl() { return gl; } };
 })();
