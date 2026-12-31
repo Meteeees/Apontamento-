@@ -135,5 +135,5 @@ test('sem internet: o service worker guarda todos os arquivos que o app usa', ()
   const m = JSON.parse(le('manifest.webmanifest')); assert.equal(m.id, undefined); for (const i of m.icons) assert.ok(fs.existsSync(path.join(RAIZ, i.src)), i.src); assert.equal(m.display, 'standalone');
 });
 test('privacidade: nenhum endereço de fora no código, e o olho só busca do próprio site', () => {
-  for (const f of fs.readdirSync(path.join(RAIZ, 'js'))) { const u = [...le('js/' + f).matchAll(/https?:\/\/[^\s'"`)]+/g)].map(m => m[0]).filter(x => !x.startsWith('http://www.w3.org/')); assert.deepEqual(u, [], f); } assert.match(le('js/olho-worker.js'), /rede externa bloqueada/);
+  for (const f of fs.readdirSync(path.join(RAIZ, 'js'))) { const u = [...le('js/' + f).matchAll(/https?:\/\/[^\s'"`)]+/g)].map(m => m[0]).filter(x => !x.startsWith('http://www.w3.org/')); assert.deepEqual(u, [], f); } assert.match(le('js/olho-worker.js'), /rede externa bloqueada/); assert.match(le('index.html'), /connect-src 'self' blob: data:"/);
 });
