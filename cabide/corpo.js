@@ -12,19 +12,20 @@
   // o que a fita mede -> nome na tabela; precisão em cm
   const FITA = { ombros: ['acromio', 1], peito: ['peito', .8], cintura: ['cintura', .8], quadril: ['quadril', .8], entrepernas: ['gancho', 1] };
   // larguras vistas na foto, em fração da altura: [quanto a roupa engorda, precisão]
-  const FOTO = { l_ombro: [.4, .018], l_torax: [1, .018], l_cintura: [1.2, .018], l_umbigo: [1.1, .018], l_quadril: [.8, .018], gancho: [0, .03] };
+  const FOTO = { l_ombro: [.2, .020], l_torax: [.5, .016], l_cintura: [1, .013], l_umbigo: [1, .013], l_quadril: [1.1, .013], gancho: [0, .03] };
+  const FOLGA = { justa: [.008, .008], normal: [.032, .014], larga: [.07, .03] }; // quanto a roupa da foto engorda a cintura, em metros
   const VIES_GANCHO = { m: 0, f: -2 }; // a virilha do manequim feminino é um pouco mais baixa que a das pessoas
   const adulto = p => +p.idade >= 18, cache = new Map();
   // { corpo: 'm' | 'f', altura (cm), peso (kg), idade, medidas: { ombros, peito, cintura, quadril, entrepernas }, foto: { l_ombro... } }
   function estimar(p) {
-    const s = p.corpo === 'f' ? 'f' : 'm', t = T[s], alt = Math.min(215, Math.max(135, +p.altura || t.alt0 * 100)) / 100, idade = Math.min(95, Math.max(18, +p.idade || 32)), e = ALT / alt, md = p.medidas || {}, ft = p.foto || {}, ch = JSON.stringify([s, alt, p.peso || 0, idade, md, ft]); if (cache.has(ch)) return cache.get(ch);
+    const s = p.corpo === 'f' ? 'f' : 'm', t = T[s], alt = Math.min(215, Math.max(135, +p.altura || t.alt0 * 100)) / 100, idade = Math.min(95, Math.max(18, +p.idade || 32)), e = ALT / alt, md = p.medidas || {}, ft = p.foto || {}, fr = FOLGA[ft.roupa] || FOLGA.normal, ch = JSON.stringify([s, alt, p.peso || 0, idade, md, ft]); if (cache.has(ch)) return cache.get(ch);
     const n = t.K.length, kid = t.K.indexOf('idade'), kg = +p.peso ? Math.min(58, Math.max(13.5, p.peso / alt ** 2)) * alt ** 2 : 0, imc0 = kg ? kg / alt ** 2 : s === 'm' ? 24.6 : 23.8, iq = Math.min(imc0, 42), x = [1, (iq - 23) / 5, Math.max(iq - 23, 0) ** 2 / 100, (idade - 30) / 20, (alt - t.alt0) / .1], w0 = t.K.map((_, k) => x.reduce((a, v, i) => a + v * t.B[i][k], 0)); w0[kid] = idadeW(idade); w0[t.K.indexOf('cheio')] += (imc0 - iq) * .11;
     let P = t.P; if (!kg) { const d = t.B[1].map((v, k) => k === kid ? 0 : v * .85), Pd = vezes(P, d), q = 1 + ponto(d, Pd); P = P.map((l, i) => l.map((v, j) => v - Pd[i] * Pd[j] / q)); } // sem peso: aceita do magro ao forte
     // cada linha: coeficientes das alavancas + folga da roupa na foto (última), valor e precisão, num corpo de 1,80 m
     const L = [], linha = (q, y, sg, roupa = 0) => { const i = t.nomes.indexOf(q); L.push([[...t.A[i].map((v, k) => k === kid ? 0 : v), roupa], y - t.m0[i] - t.A[i][kid] * w0[kid], sg]); };
     for (const [k, [q, sg]] of Object.entries(FITA)) if (+md[k] > 0) linha(q, (+md[k] + (q === 'gancho' ? VIES_GANCHO[s] : t.vies[q] || 0)) / 100 * e, sg / 100 * e);
-    for (const [k, [r, sg]] of Object.entries(FOTO)) if (+ft[k] > 0) linha(k, ft[k] * ALT, sg, r); if (Object.keys(ft).length) L.push([[...Array(n).fill(0), 1], .018, .014]);
-    const vz = kg ? (kg / 1.055 / 1000 + .0031 * (alt / 1.75) ** 3) * e ** 3 : 0; let w = w0.slice(), r = .018;
+    for (const [k, [r, sg]] of Object.entries(FOTO)) if (+ft[k] > 0) linha(k, ft[k] * ALT, sg, r); if (Object.keys(ft).length) L.push([[...Array(n).fill(0), 1], ...fr]);
+    const vz = kg ? (kg / 1.055 / 1000 + .0031 * (alt / 1.75) ** 3) * e ** 3 : 0; let w = w0.slice(), r = fr[0];
     for (let g = 0; g < 6; g++) {
       const M = Array.from({ length: n + 1 }, (_, i) => Array.from({ length: n + 1 }, (_, j) => i < n && j < n ? P[i][j] : i === j ? 1 : 0)), b = Array.from({ length: n + 1 }, (_, i) => i < n ? P[i].reduce((a, v, k) => a + v * (k === kid ? 0 : w0[k]), 0) : r), soma = (c, y, sg) => { const q = 1 / sg ** 2; for (let i = 0; i <= n; i++) if (c[i]) { b[i] += c[i] * y * q; for (let j = 0; j <= n; j++) M[i][j] += c[i] * c[j] * q; } };
       for (const l of L) soma(...l); if (vz) { const Hw = vezes(t.H, w), v = t.v0 + ponto(t.gv, w) + ponto(w, Hw) / 2, d = t.gv.map((v, k) => k === kid ? 0 : v + Hw[k]); soma([...d, 0], vz - v + ponto(d, w), .012 * vz); }

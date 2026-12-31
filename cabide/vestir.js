@@ -1,25 +1,8 @@
 'use strict';
 // Escolhe o modelo realista de cada peça, pinta com a cor e a estampa dela e veste o look inteiro num corpo invisível.
 (() => {
-  const sem = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(), vagaDe = p => TIPO[p.tipo]?.vaga;
-  const texto = p => sem([p.nome, p.ficha?.produto, p.ficha?.tecido].filter(Boolean).join(' '));
+  const vagaDe = p => TIPO[p.tipo]?.vaga, { texto, de: modeloDe, porDentro } = Modelo;
 
-  // ---------- qual modelo ----------
-  function modeloDe(p) {
-    const f = p.ficha || {}, n = texto(p), tem = r => r.test(n), larga = f.modelagem === 'larga' || f.modelagem === 'oversized', esporte = !!p.estilos?.includes('esportivo') && !p.estilos.includes('social'), jeans = ['jeans', 'jeansescuro'].includes(p.cores[0]?.id) || tem(/jeans|denim/);
-    switch (p.tipo) {
-      case 'camiseta': return f.manga === 'sem' || tem(/regata|sem manga/) ? 'regata' : f.manga === 'longa' || tem(/manga (longa|comprida)|segunda pele/) ? 'camisetalonga' : larga || tem(/oversized|boxy/) ? 'camisetaover' : f.modelagem === 'justa' || tem(/baby ?look|slim|cropped/) ? 'camisetajusta' : 'camiseta';
-      case 'camisa': return f.manga === 'curta' || f.manga === 'sem' || tem(/manga curta/) ? 'camisacurta' : 'camisa';
-      case 'calca': return tem(/moletom|jogger|agasalho|tactel|legging/) ? 'jogger' : larga || tem(/pantalona|wide|pantacourt|cargo larga/) ? 'calcalarga' : p.estilos?.includes('social') && !p.estilos.includes('casual') || p.formal >= 3.6 || tem(/social|alfaiataria/) ? 'social' : 'calca';
-      case 'jeans': return larga || tem(/wide|pantalona|baggy|mom|flare/) ? 'jeanslargo' : 'jeans';
-      case 'short': return jeans || tem(/bermuda|sarja|alfaiataria|cargo/) ? 'bermuda' : esporte || p.formal <= 1 || tem(/treino|corrida|tactel|praia|banho|moletom|elastico/) ? 'short' : 'bermuda';
-      case 'jaqueta': return tem(/sobretudo|trench|casaco de la|overcoat/) ? 'blazer' : jeans && !tem(/couro|nylon|puffer|corta/) ? 'jaquetajeans' : 'jaqueta';
-      case 'tenis': return p.estilos?.[0] === 'esportivo' || p.formal <= 1 || tem(/corrida|running|treino|academia|caminhada/) ? 'corrida' : 'tenis';
-      case 'bolsa': return tem(/mochila/) ? 'mochila' : 'bolsa';
-      case 'joia': return tem(/pulseira|bracelete/) ? 'pulseira' : 'corrente';
-      default: return p.tipo;
-    }
-  }
   // tecido dito no nome ou na ficha troca só a trama do modelo
   const TRAMAS = [[/jeans|denim/, 'jeans'], [/couro|courino|leather/, 'couro'], [/moletom|fleece|plush/, 'moletom'], [/trico|croche/, 'trico'], [/cetim|seda|satin|viscose/, 'fluido'], [/\bla\b|tweed|veludo/, 'la'], [/nylon|tactel|corta.?vento|dry.?fit|poliamida/, 'nylon'], [/linho|tricoline|popeline/, 'tricoline'], [/sarja|brim/, 'sarja'], [/piquet?\b/, 'pique']];
   const tecidoDe = p => { if (['pes', 'acc'].includes(vagaDe(p)) || p.tipo === 'jeans') return ''; const n = texto(p), jeans = p.tipo === 'short' && ['jeans', 'jeansescuro'].includes(p.cores[0]?.id); return TRAMAS.find(([r]) => r.test(n))?.[1] || (jeans ? 'jeans' : ''); };
@@ -150,16 +133,15 @@
   // "est": corpo estimado da pessoa (Corpo.estimar); sem ele, veste o manequim padrão
   async function look(l, foto = () => '', est) {
     const lista = [['corpo', l.corpo], ['baixo', l.baixo], ['cima', l.cima], ['camada', l.camada], ['pes', l.pes], ...(l.acc || []).map(p => ['acc', p])].filter(x => x[1]), itens = await Promise.all(lista.map(async ([vaga, p]) => ({ vaga, ...await abrir(p, foto(p)) }))), um = v => itens.find(i => i.vaga === v), { corpo, baixo, cima, camada, pes } = Object.fromEntries(['corpo', 'baixo', 'cima', 'camada', 'pes'].map(v => [v, um(v)]));
-    const acc = t => itens.find(i => i.vaga === 'acc' && i.p.tipo === t), cinto = acc('cinto'), saia = baixo?.m.nome === 'saia', grosso = /^(moletom|sueter)$/.test(cima?.m.nome), comPassante = baixo && !['saia', 'short', 'jogger'].includes(baixo.m.nome);
-    const porDentro = cima && !grosso && (saia || comPassante && (cinto || /^camisa(curta)?$/.test(cima.m.nome) && (camada?.m.nome === 'blazer' || baixo.m.nome === 'social')));
+    const acc = t => itens.find(i => i.vaga === 'acc' && i.p.tipo === t), cinto = acc('cinto'), saia = baixo?.m.nome === 'saia', grosso = /^(moletom|sueter)$/.test(cima?.m.nome), dentro = porDentro(l);
     const igual = { piv: [0, 0, 0], esc: [K18, K18, K18], mov: [0, 0, 0] };
     if (corpo) Object.assign(corpo, est ? igual : { piv: [0, 1, 0], esc: [1.05, 1.05, 1.05], mov: [0, .05, 0] });
     if (saia) Object.assign(baixo, est ? igual : { piv: [0, 1, 0], esc: [1.03, 1, 1.03], mov: [0, .035, 0] });
     // quem está por baixo encolhe um pouco e perde a disputa de profundidade; "so" faz a sombra da peça de cima
     const cobre = cima || corpo; if (camada && cobre) { cobre.semManga = true; cobre.aj = [0, grosso ? .040 : .022]; { const e = grosso ? .93 : .97, k = cobre.esc || [1, 1, 1]; cobre.piv = cobre.piv || [0, 1.2, .01]; cobre.esc = [k[0] * e, k[1], k[2] * e]; const m = cobre.mov || [0, 0, 0]; cobre.mov = [m[0], m[1] - .004, m[2]]; } cobre.so = [0, 0, 1, .42]; }
-    if (cima && baixo) { const z = cima.aj?.[1] || 0; if (porDentro) { cima.poe = saia ? [1.20, 1.03, .78] : [1.24, 1.035, .80]; cima.aj = [0, z + .008]; baixo.aj = [0, camada ? .004 : 0]; } else { baixo.aj = [0, z + (saia ? .060 : .014)]; baixo.so = [cima.m.lo[1] + .015, .40, .07, 0]; } }
+    if (cima && baixo) { const z = cima.aj?.[1] || 0; if (dentro) { cima.poe = saia ? [1.20, 1.03, .78] : [1.24, 1.035, .80]; cima.aj = [0, z + .008]; baixo.aj = [0, camada ? .004 : 0]; } else { baixo.aj = [0, z + (saia ? .060 : .014)]; baixo.so = [cima.m.lo[1] + .015, .40, .07, 0]; } }
     if (pes && baixo && !['saia', 'short', 'bermuda'].includes(baixo.m.nome)) { pes.aj = [0, (baixo.aj?.[1] || 0) + (pes.m.nome === 'bota' ? .034 : .010)]; pes.so = [baixo.m.lo[1] + .05, .45, .05, 0]; }
-    if (cinto) { if (porDentro && !saia && camada?.m.nome !== 'blazer') cinto.aj = [0, camada ? .004 : -.006]; else { cinto.piv = [0, 1.05, .02]; cinto.esc = [.9, .9, .9]; cinto.mov = acc('bolsa') ? [-.60, -.62, 0] : [.47, -1.055, .04]; /* não aparece no corpo: fica no chão, ao lado */ } }
+    if (cinto) { if (dentro && !saia && camada?.m.nome !== 'blazer') cinto.aj = [0, camada ? .004 : -.006]; else { cinto.piv = [0, 1.05, .02]; cinto.esc = [.9, .9, .9]; cinto.mov = acc('bolsa') ? [-.60, -.62, 0] : [.47, -1.055, .04]; /* não aparece no corpo: fica no chão, ao lado */ } }
     const longa = MANGA_LONGA.test((camada || cima)?.m.nome), rel = acc('relogio'), joia = acc('joia'); if (longa) for (const i of [rel, joia]) if (i && i.m.nome !== 'corrente') i.mov = [i === rel ? .014 : -.014, -.062, .013];
     if (acc('bolsa')) acc('bolsa').mov = [-.05, 0, 0];
     if (pes?.m.nome === 'chinelo') pes.aj = [0, -.016];

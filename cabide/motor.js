@@ -183,7 +183,9 @@
     if (mom < .45) t -= (.45 - mom) * .45;
     if (cli < .4) t -= (.4 - cli) * .35;
     t += gosto(l, ctx.gosto);
-    return { ...l, total: Math.max(0, Math.min(1, t)), partes: { cor: cor.nota, momento: mom, estilo: est.nota, clima: cli }, harmonia: cor.tipo, pontos: cor.pontos, _cor: cor, _est: est };
+    // corpo de quem vai vestir: .80 é "tanto faz", acima ajuda e abaixo atrapalha
+    const corpo = ctx.pessoa ? ctx.pessoa.nota(l) : null; if (corpo !== null) t += .55 * (corpo - .8);
+    return { ...l, total: Math.max(0, t), partes: { cor: cor.nota, momento: mom, estilo: est.nota, clima: cli, ...(corpo === null ? {} : { corpo }) }, harmonia: cor.tipo, pontos: cor.pontos, _cor: cor, _est: est };
   }
 
   function motivos(l, ctx) {

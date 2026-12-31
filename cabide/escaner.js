@@ -126,7 +126,8 @@ Se a foto for só da etiqueta, ou se não houver roupa nela, "pecas" fica [].`;
     for (let i = 0; i < I.length; i++) o[i] = ma[i] * I[i] + mb[i];
     return o;
   }
-  async function recortar(c) {
+  // contorno no tamanho da foto: 1 é a peça (ou a pessoa), 0 é o fundo
+  async function contorno(c) {
     c = reduzir(c, 960);
     let m = await mascaraIA(c), area = m ? semIlhas(m) : 0;
     if (!m || area < .03) { m = mascaraBorda(c); area = semIlhas(m); if (area > .93) area = 0; }
@@ -138,9 +139,14 @@ Se a foto for só da etiqueta, ou se não houver roupa nela, "pecas" fica [].`;
     const md = cx(g).getImageData(0, 0, W, H).data, src = cx(c).getImageData(0, 0, W, H), d = src.data, I = new Float32Array(W * H), P = new Float32Array(W * H);
     for (let i = 0; i < W * H; i++) { I[i] = (d[i * 4] * .3 + d[i * 4 + 1] * .59 + d[i * 4 + 2] * .11) / 255; P[i] = md[i * 4] / 255; }
     const q = guiar(I, P, W, H, Math.max(3, Math.round(Math.max(W, H) / 110)), 2e-4);
+    for (let i = 0; i < W * H; i++) q[i] = P[i] < .04 ? 0 : P[i] > .97 ? 1 : q[i];
+    return { c, src, v: q, W, H };
+  }
+  async function recortar(foto) {
+    const k = await contorno(foto); if (!k) return null; const { c, src, v, W, H } = k, d = src.data;
     let x0 = W, y0 = H, x1 = 0, y1 = 0;
     for (let i = 0; i < W * H; i++) {
-      let t = Math.max(0, Math.min(1, ((P[i] < .04 ? 0 : P[i] > .97 ? 1 : q[i]) - .42) / .36)); t = t * t * (3 - 2 * t);
+      let t = Math.max(0, Math.min(1, (v[i] - .42) / .36)); t = t * t * (3 - 2 * t);
       d[i * 4 + 3] = t * 255;
       if (t > .4) { const x = i % W, y = i / W | 0; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
     }
@@ -192,5 +198,5 @@ Se a foto for só da etiqueta, ou se não houver roupa nela, "pecas" fica [].`;
     const corte = await recortar(inteira), lidas = lerCores(corte || inteira);
     return { inteira, corte, modo: corte ? 'recorte' : 'foto', fig: await figura(corte || inteira, !!corte), cores: juntarCores(info?.nomesCor, lidas) };
   }
-  window.Escaner = { abrir, reduzir, blobDe, girar, reconhecer, prepararPeca, figura, limpar, juntarCores, lerCores, recortar, set aoAndar(f) { aoAndar = f; } };
+  window.Escaner = { abrir, reduzir, blobDe, girar, reconhecer, prepararPeca, figura, limpar, juntarCores, lerCores, recortar, contorno, get semIA() { return wMorto; }, set aoAndar(f) { aoAndar = f; } };
 }
