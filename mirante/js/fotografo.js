@@ -36,6 +36,10 @@ export const DICAS = {
   pouca_luz: ['Pouca luz: chegue perto de uma janela ou lâmpada', 'luz', 'Mais luz no assunto vale mais que qualquer ajuste.'],
   noite_rosto: ['Rosto no escuro: procure uma vitrine ou poste', 'luz', 'À noite, a luz da rua vira estúdio: ponha a pessoa de frente para ela.'],
   sol_pino: ['Sol a pino: procure sombra ou espere a luz baixar', 'luz', 'Com o sol alto a cor lava e as sombras ficam duras.'],
+  topo_cortado: ['O topo está cortado: aponte um pouco para cima', 'cima', 'Com o pico inteiro e um respiro de céu em cima, a cena ganha altura.'],
+  topo_predio: ['O topo está cortado: afaste-se ou mostre só um detalhe', 'tras', 'Prédio inteiro ou detalhe de perto. O meio-termo parece erro.'],
+  corta_esq: ['Tem algo cortado à esquerda: mostre inteiro ou tire', 'esq', 'O que é cortado pela metade na borda rouba o olhar. Vire para ele ou para o outro lado.'],
+  corta_dir: ['Tem algo cortado à direita: mostre inteiro ou tire', 'dir', 'O que é cortado pela metade na borda rouba o olhar. Vire para ele ou para o outro lado.'],
   sol_alto: ['Sol alto: esta vista rende mais no fim da tarde', 'luz', 'Com o sol baixo as sombras ficam longas e a cor esquenta.'],
   fundo: ['Fundo cheio: dê dois passos para o lado', 'volta', 'Fundo simples faz o assunto saltar.'],
   poste: ['Tem algo saindo da cabeça: dê um passo para o lado', 'volta', 'Poste, galho ou quadro atrás da cabeça gruda nela na foto.'],
@@ -132,8 +136,9 @@ function medidor(c, s) {
 }
 
 function notaQuadro(c, v, s, q, op, poe) {
-  let n = q.nota; const livre = melhorQuadro(c, v, { ...op, folga: 0.3, passos: 9 });
-  const dif = livre.nota - q.nota, dx = livre.x + livre.w / 2 - q.x - q.w / 2, dy = livre.y + livre.h / 2 - q.y - q.h / 2, p = q.partes;
+  const reto = (c.tipo === 'predio' || c.tipo === 'interior') && s.temSensor && Math.abs(s.pitch) <= 34; // parede se fotografa com o celular reto: aqui só se mira para os lados
+  let n = q.nota; const livre = melhorQuadro(c, v, { ...op, folga: 0.3, folgaY: reto ? 0 : 0.3, passos: 9 });
+  const dif = livre.nota - q.nota, dx = livre.x + livre.w / 2 - q.x - q.w / 2, dy = reto ? 0 : livre.y + livre.h / 2 - q.y - q.h / 2, p = q.partes;
   let alvo = null; const b = c.sujeito.box, corte = 0.012;
   // o que o recorte não resolve: tamanho e posição
   const cabe = Math.max(b.w / q.w, b.h / q.h);
@@ -147,8 +152,15 @@ function notaQuadro(c, v, s, q, op, poe) {
   const e0 = b.x < 0.02, e1 = b.x + b.w > 0.98, falta = { pet: 0.5, grupo: 0.5, corpo: 0.3, veiculo: 0.35 }[c.tipo], lado = falta && e0 !== e1 && b.w > 0.15 ? (e0 ? -1 : 1) : 0;
   if (c.tipo === 'pet' && e0 && e1 && b.h < 0.94) { n = Math.min(n, 0.62); poe('afasta', 1, 0.5); } // corpo cortado dos dois lados; focinho que enche a tela pode
   if (lado) { const cx = q.x + q.w / 2; alvo = { x: cx + lado * 0.13, y: q.y + q.h / 2, dx: lado * 0.13, dy: 0 }; n = Math.min(n, 1 - falta * 0.75); poe(lado < 0 ? 'mira_esq' : 'mira_dir', 1, falta, { seta: lado < 0 ? 'esq' : 'dir' }); }
+  const larga = ['paisagem', 'mar', 'por_do_sol'].includes(c.tipo), tp = v.corta?.topo, ld = v.corta?.lado, cq = [q.x + q.w / 2, q.y + q.h / 2];
+  if (lado) { /* já resolvido acima */ }
+  else if (tp && v.fuga.forca < 0.3 && (larga || (c.tipo === 'predio' && tp.larg < 0.62)) && q.y < 0.06) { // pico ou torre passando da borda de cima
+    n = Math.min(n, 0.66); if (c.tipo === 'predio' || s.pitch > 24) poe('topo_predio', 1, 0.36); else { alvo = { x: cq[0], y: cq[1] - 0.16, dx: 0, dy: -0.16 }; poe('topo_cortado', 1, 0.45, { seta: 'cima' }); }
+  } else if (ld && (larga || (c.tipo === 'predio' && v.ceu.frac > 0.22)) && (ld.lado < 0 ? q.x < ld.larg - 0.03 : q.x + q.w > 1 - ld.larg + 0.03)) {
+    n = Math.min(n, 0.66); alvo = { x: cq[0] + ld.lado * 0.16, y: cq[1], dx: ld.lado * 0.16, dy: 0 }; poe(ld.lado < 0 ? 'corta_esq' : 'corta_dir', 1, 0.4);
+  }
   else if (dif > 0.045 && (Math.abs(dx) > 0.035 || Math.abs(dy) > 0.035)) {
-    alvo = { x: livre.x + livre.w / 2, y: livre.y + livre.h / 2, dx, dy }; const perda = lim(dif * 2.6, 0, 1);
+    alvo = { x: livre.x + livre.w / 2, y: q.y + q.h / 2 + dy, dx, dy, livre: true }; const perda = lim(dif * 2.6, 0, 1);
     const aberto = c.tipo === 'paisagem' || c.tipo === 'mar' || c.tipo === 'por_do_sol';
     const id = (c.tipo === 'predio' || c.tipo === 'interior') && v.simetria.forca > 0.5 && Math.abs(dx) > Math.abs(dy) ? 'centro'
       : Math.abs(dx) * op.prop > Math.abs(dy) ? (dx > 0 ? 'mira_dir' : 'mira_esq')

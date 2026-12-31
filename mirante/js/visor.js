@@ -80,7 +80,7 @@ export class Visor {
     this.olho.vigiar(); const o = this.olho; if (!o.modelos.size || o.ocupado || this.mudo || t - this.tAn < (this.parado > 6 ? 330 : 120) || !this.video.videoWidth) return; this.tAn = t;
     const k = this.quarto, fr = this.cam.frontal, b = emPe(this.video, fr ? -k : k, fr, 640).transferToImageBitmap(), s = this.sens, a = this.abertura, e = this.escalas();
     this.env = { yaw: s.yaw, pitch: s.pitch, quarto: k, corpo: this.pref.corpo, mini: this.guardaMini ? emPe(b, 0, false, 200) : null };
-    o.quadro(b, { pitch: s.pitch, roll: s.roll, giro: s.giro, temSensor: s.tem, frontal: fr, tanV: a.tanV, tanH: a.tanH }, { razao: this.razao, escMin: e[0], escMax: e[1], fixo: !this.pref.enquadra, sol: this.solAgora });
+    o.quadro(b, { pitch: s.pitch, roll: s.roll, giro: s.giro, yaw: s.temYaw ? s.yaw : null, temSensor: s.tem, frontal: fr, tanV: a.tanV, tanH: a.tanH }, { razao: this.razao, escMin: e[0], escMax: e[1], fixo: !this.pref.enquadra, sol: this.solAgora });
   }
   receber(m) {
     const e = this.env || {}, t = performance.now(); if (e.quarto !== this.quarto || !this.vivo) return; Object.assign(m, { quarto: e.quarto, corpo: e.corpo, yaw: e.yaw, pitch: e.pitch, mini: e.mini });
@@ -88,7 +88,7 @@ export class Visor {
     // a receita só troca se a situação nova insistir: filme que pisca cansa
     const chave = [m.cena.tipo, m.cena.luz.tipo, !!m.cena.luz.dourada].join(); if (chave !== this.ch) { this.ch = chave; this.tCh = t; } if (chave !== this.chRec && (!this.tRec || t - this.tCh > 900)) { this.chRec = chave; this.tRec = t; this.rec = receita(m.cena, this.pref, { ceu: m.ceu, cor: m.luz.cor }); this.brilho = t; }
     this.alvo = m.alvo ? { x: m.alvo.x, y: m.alvo.y, yaw: e.yaw, pitch: e.pitch } : null; if (!m.alvo) this.anel = null;
-    const pronto = m.nota >= (this.pronto ? 78 : 80) && (!(m.dica?.ganho > 0.07) || m.nota >= (this.pronto ? 85 : 87)) && !m.cena.fraca; /* com folga, para não piscar no limite */ if (pronto && !this.pronto && t - (this.tPronto || 0) > 3000) { vibra(18); this.tPronto = t; } this.pronto = pronto; if (pronto) this.tFirme ||= t; else this.tFirme = 0; this.aoVer(m, this.rec);
+    const pronto = m.nota >= (this.pronto ? 78 : 80) && (!(m.dica?.ganho > (this.pronto ? 0.11 : 0.07)) || m.nota >= (this.pronto ? 85 : 87)) && !m.cena.fraca; /* com folga, para não piscar no limite */ if (pronto && !this.pronto && t - (this.tPronto || 0) > 3000) { vibra(18); this.tPronto = t; } this.pronto = pronto; if (pronto) this.tFirme ||= t; else this.tFirme = 0; this.aoVer(m, this.rec);
   }
 
   // ---------- guias ----------

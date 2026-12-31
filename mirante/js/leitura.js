@@ -57,7 +57,7 @@ export function ler(px, w, h) {
     fuga: acharFuga(gx, gy, mag, w, h, corte),
     simetria: medirSimetria(grade), reflexo: medirReflexo(grade, horizonte),
     ceu: acharCeu(grade, luz), verde: fracao(grade, (L, A, B) => L > 12 && A < -6 && B > 4), brasa: brasa(grade, horizonte),
-    borda: mgm, textura: medirTextura(grade),
+    borda: mgm, textura: medirTextura(grade), corta: { topo: topoCortado(grade), lado: ladoCortado(grade) },
     sal: interesse, detalhe: grade.det,
     massa: acharMassa(interesse)
   };
@@ -78,7 +78,7 @@ function celulas(px, mag, w, h) {
     const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
     sat[c] = mx > 0.002 ? (mx - mn) / mx : 0; verde[c] = g - Math.max(r, b); azul[c] = b - r;
   }
-  return { L, A, B, det, sat, verde, azul };
+  return { L, A, B, det, sat, verde, azul, alt: new Uint8Array(GX) }; // alt: quantas células de céu em cada coluna
 }
 
 /** Mapa de interesse: cor que se destaca do resto e está concentrada, somada a detalhe local e à diferença para as bordas do quadro. */
@@ -231,8 +231,31 @@ function medirReflexo({ L, det }, hz) {
   return lim((ab / Math.sqrt(aa * bb + 1e-6) - 0.35) / 0.45);
 }
 
+/** Topo cortado: o céu aparece só em parte da borda de cima e, no resto, algo mais escuro passa por ela (pico, torre, copa). */
+function topoCortado({ L, det, alt }) {
+  const ceu = []; let sl = 0, n = 0; for (let x = 0; x < GX; x++) if (alt[x] >= 4) { ceu.push(x); for (let y = 0; y < alt[x]; y++) { sl += L[y * GX + x]; n++; } }
+  if (ceu.length < 4) return null; sl /= n;
+  let a = -1, m = [0, 0]; for (let x = 0; x <= GX; x++) { const t = x < GX && alt[x] < 2; if (t && a < 0) a = x; if (!t && a >= 0) { if (x - a > m[1] - m[0]) m = [a, x]; a = -1; } }
+  const larg = m[1] - m[0]; if (larg < 3 || larg > GX * 0.82) return null;
+  const fundo = Math.min(Math.round(GY * 0.6), Math.max(...ceu.map(x => alt[x]))); let le = 0, vao = 0, k = 0;
+  for (let x = m[0]; x < m[1]; x++) { for (let y = 0; y < 3; y++) le += L[y * GX + x]; for (let y = 3; y < fundo; y++) { k++; if (Math.abs(L[y * GX + x] - sl) < 8 && det[y * GX + x] < 0.045) vao++; } }
+  if (sl - le / larg / 3 < 10 || vao / (k || 1) > 0.25) return null; // nuvem é clara; galho pendurado deixa ver céu embaixo
+  return { x: (m[0] + m[1]) / 2 / GX, larg: larg / GX };
+}
+
+/** Lado cortado: faixa de outra cor colada numa das bordas, mais alta que larga e de quina reta (farol, tronco, poste, gente de costas). */
+function ladoCortado({ L, A, B, alt }) {
+  const dE = (i, j) => Math.hypot(0.8 * (L[i] - L[j]), A[i] - A[j], B[i] - B[j]);
+  const ve = s => {
+    const X = k => s > 0 ? GX - 1 - k : k, W = new Uint8Array(GY);
+    for (let y = 0; y < GY; y++) { const b = y * GX + X(0); let k = 1; while (k < 12 && dE(b, y * GX + X(k)) < 8) k++; const d = dE(b, y * GX + X(k + 1)); if (k <= 9 && d > 11 && dE(y * GX + X(Math.max(0, k - 2)), y * GX + X(k + 1)) > d * 0.7) W[y] = k; } // salto de uma vez: céu em degradê não conta
+    let mel = null; for (let y = 0; y < GY; y++) { if (!W[y]) continue; let f = y, q = 0, mi = W[y], ma = W[y], so = 0, n = 0, falha = 0; for (; f < GY; f++) { const w = W[f]; if (!w || w > ma + 3 || w + 3 < mi || (f > y && W[f - 1] && dE(f * GX + X(0), (f - 1) * GX + X(0)) > 24)) { if (++falha > 2) break; continue; } if (Math.max(ma, w) - Math.min(mi, w) > 3) break; mi = Math.min(mi, w); ma = Math.max(ma, w); so += w; n++; falha = 0; q = f; } if (n && (!mel || n > mel.n)) mel = { n, y0: y / GY, y1: (q + 1) / GY, larg: so / n / GX }; }
+    return mel && mel.n >= 11 && mel.larg >= 0.12 && mel.larg <= 0.36 && mel.y0 < 0.42 && alt[X(0)] / GY - mel.y0 < (mel.y1 - mel.y0) * 0.5 ? { ...mel, lado: s } : null; // a faixa não pode ser o próprio céu
+  }, e = ve(-1), d = ve(1); return e && d ? null : e || d; // dos dois lados é moldura, não defeito
+}
+
 /** Céu: região lisa e clara que desce do topo. */
-function acharCeu({ L, A, B, det, sat, verde, azul }, luz) {
+function acharCeu({ L, A, B, det, sat, verde, azul, alt }, luz) {
   let tot = 0, cel = 0, sC = 0, sC2 = 0, sL = 0, est = 0, ca = 0, cb = 0, ca2 = 0, cb2 = 0, colunas = 0;
   for (let x = 0; x < GX; x++) {
     let y = 0, pl = L[x];
@@ -242,7 +265,7 @@ function acharCeu({ L, A, B, det, sat, verde, azul }, luz) {
       if (!liso || !plausivel || Math.abs(L[i] - pl) > 16) break; pl = L[i];
       cel++; sL += L[i]; const c = Math.hypot(A[i], B[i]); sC += c; sC2 += c * c; ca += A[i]; cb += B[i]; ca2 += A[i] ** 2; cb2 += B[i] ** 2; if (L[i] > 97) est++;
     }
-    tot += y; if (y > 2) colunas++;
+    tot += y; alt[x] = y; if (y > 2) colunas++;
   }
   const frac = tot / N;
   if (cel < 24 || colunas < GX * 0.45) return { frac: colunas < GX * 0.45 ? 0 : frac, colorido: 0, estouro: 0, quente: 0, L: 0 };

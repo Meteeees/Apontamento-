@@ -45,6 +45,7 @@ const dentro = (a, b) => intersecao(a, b) / (area(a) + 1e-6);
 export function organizar(v) {
   const det = v.objetos || [];
   const pessoas = det.filter(d => d.nome === 'person' && d.conf >= 0.42 && area(d.box) > 0.006);
+  const rosto = p => (v.rostos || []).some(r => dentro(r.box, p.box) > 0.5); const k0 = v.classes || {}, lugar = (k0.predio || 0) + (k0.interior || 0) + (k0.natureza || 0) + (k0.agua || 0); for (let i = pessoas.length; i--;) if (pessoas[i].conf < (area(pessoas[i].box) < 0.05 ? 0.58 : lugar > 0.35 ? 0.72 : 0) && !rosto(pessoas[i])) pessoas.splice(i, 1); // vulto duvidoso e sem rosto costuma ser pedra, placa ou cúpula
   const inseto = v.classes?.inseto > 0.35;
   const animais = det.filter(d => COCO_PET.has(d.nome) && d.conf >= (d.nome === 'bird' ? inseto ? 2 : 0.62 : 0.5) && area(d.box) > 0.01);
   const comidas = det.filter(d => COCO_COMIDA.has(d.nome) && d.conf >= 0.4 && area(d.box) > 0.012);

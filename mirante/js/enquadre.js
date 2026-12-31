@@ -129,25 +129,26 @@ function junta(p, pesos, esc, custoZoom) {
 }
 
 /** Procura o melhor recorte.
-    op: {prop, razao, escMin, escMax, folga} — folga > 0 deixa o recorte sair do quadro (serve para saber para onde mirar). */
+    op: {prop, razao, escMin, escMax, folga, folgaY}. Com folga > 0 o recorte pode sair do quadro (serve para saber para onde mirar). */
 export function melhorQuadro(c, v, op) {
-  const { prop = 0.75, razao = 0.75, escMin = 1, escMax = 2.6, folga = 0, passos = 9 } = op;
+  const { prop = 0.75, razao = 0.75, escMin = 1, escMax = 2.6, folga = 0, folgaY = folga, passos = 9 } = op;
   let mel = null; const escs = [];
   for (let e = escMin; e <= escMax + 1e-6; e *= 1.12) escs.push(e);
   if (escs[escs.length - 1] < escMax - 0.02) escs.push(escMax);
   const testa = (e, x, y) => {
     const t = tamanho(prop, razao, e), C = { x, y, w: t.w, h: t.h }, r = pontuar(C, c, v, e);
-    r.nota = Math.max(0, r.nota - 0.05 * Math.hypot(x + t.w / 2 - 0.5, y + t.h / 2 - 0.5)); // no empate, fica perto do centro
+    const fora = folga > 0 ? 1 - Math.max(0, Math.min(1, x + t.w) - Math.max(0, x)) * Math.max(0, Math.min(1, y + t.h) - Math.max(0, y)) / (t.w * t.h) : 0; // o que a lente ainda não vê é aposta
+    r.nota = Math.max(0, r.nota - 0.05 * Math.hypot(x + t.w / 2 - 0.5, y + t.h / 2 - 0.5) - 0.22 * fora); // no empate, fica perto do centro
     if (!mel || r.nota > mel.nota) mel = { ...C, escala: e, nota: r.nota, partes: r.partes };
   };
   for (const e of escs) {
-    const t = tamanho(prop, razao, e), a = -folga, bx = 1 - t.w + folga, by = 1 - t.h + folga;
-    for (let i = 0; i < passos; i++) for (let j = 0; j < passos; j++) testa(e, bx - a < 1e-4 ? (1 - t.w) / 2 : a + (bx - a) * i / (passos - 1), by - a < 1e-4 ? (1 - t.h) / 2 : a + (by - a) * j / (passos - 1));
+    const t = tamanho(prop, razao, e), a = -folga, ay = -folgaY, bx = 1 - t.w + folga, by = 1 - t.h + folgaY;
+    for (let i = 0; i < passos; i++) for (let j = 0; j < passos; j++) testa(e, bx - a < 1e-4 ? (1 - t.w) / 2 : a + (bx - a) * i / (passos - 1), by - ay < 1e-4 ? (1 - t.h) / 2 : ay + (by - ay) * j / (passos - 1));
   }
   // refina em volta do vencedor
   for (let d = 0.05; d > 0.004; d /= 2) for (const [dx, dy, de] of [[-d, 0, 0], [d, 0, 0], [0, -d, 0], [0, d, 0], [0, 0, -d], [0, 0, d]]) {
     const e = lim(mel.escala * (1 + de), escMin, escMax), t = tamanho(prop, razao, e), cx = mel.x + mel.w / 2 + dx, cy = mel.y + mel.h / 2 + dy;
-    testa(e, lim(cx - t.w / 2, -folga, Math.max(-folga, 1 - t.w + folga)), lim(cy - t.h / 2, -folga, Math.max(-folga, 1 - t.h + folga)));
+    testa(e, lim(cx - t.w / 2, -folga, Math.max(-folga, 1 - t.w + folga)), lim(cy - t.h / 2, -folgaY, Math.max(-folgaY, 1 - t.h + folgaY)));
   }
   return mel;
 }
