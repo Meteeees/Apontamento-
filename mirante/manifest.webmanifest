@@ -1,0 +1,25 @@
+{
+  "name": "Mirante: câmera que acha o ângulo",
+  "short_name": "Mirante",
+  "description": "Câmera que se adapta à cena, mostra o melhor ângulo e revela com filme. Tudo no celular.",
+  "lang": "pt-BR",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#18121e",
+  "theme_color": "#18121e",
+  "categories": ["photo", "photography"],
+  "icons": [
+    { "src": "icones/icone-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icones/icone-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icones/icone-mascara-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "share_target": {
+    "action": "./receber",
+    "method": "POST",
+    "enctype": "multipart/form-data",
+    "params": { "files": [{ "name": "fotos", "accept": ["image/*"] }] }
+  }
+}
