@@ -131,7 +131,8 @@
   const MANGA_LONGA = /^(camisa|camisetalonga|sueter|moletom|jaqueta|jaquetajeans|blazer)$/;
   const FEM = /^(vestido|saia|manequimf)$/, K18 = 1.8 / 1.72, SAIAS = /^(vestido|saia)$/, SOLTAS = /^(camis|regata|polo|sueter|moletom|jaqueta|blazer)/, RETAS = /^(calca|jeans|social|bermuda|short)/; // moldes feitos no corpo feminino de 1,72 m; e como cada peça cai
   // "est": corpo estimado da pessoa (Corpo.estimar); sem ele, veste o manequim padrão
-  async function look(l, foto = () => '', est) {
+  // "folga": quantos tamanhos a peça sobra (+) ou falta (-) para a pessoa
+  async function look(l, foto = () => '', est, folga) {
     const lista = [['corpo', l.corpo], ['baixo', l.baixo], ['cima', l.cima], ['camada', l.camada], ['pes', l.pes], ...(l.acc || []).map(p => ['acc', p])].filter(x => x[1]), itens = await Promise.all(lista.map(async ([vaga, p]) => ({ vaga, ...await abrir(p, foto(p)) }))), um = v => itens.find(i => i.vaga === v), { corpo, baixo, cima, camada, pes } = Object.fromEntries(['corpo', 'baixo', 'cima', 'camada', 'pes'].map(v => [v, um(v)]));
     const acc = t => itens.find(i => i.vaga === 'acc' && i.p.tipo === t), cinto = acc('cinto'), saia = baixo?.m.nome === 'saia', grosso = /^(moletom|sueter)$/.test(cima?.m.nome), dentro = porDentro(l);
     const igual = { piv: [0, 0, 0], esc: [K18, K18, K18], mov: [0, 0, 0] };
@@ -146,11 +147,12 @@
     if (acc('bolsa')) acc('bolsa').mov = [-.05, 0, 0];
     if (pes?.m.nome === 'chinelo') pes.aj = [0, -.016];
     if (joia?.m.nome === 'corrente') joia.aj = [0, -.014];
+    if (est && folga) for (const i of [corpo, baixo, cima, camada]) if (i) { const f = folga(i.p); if (f) i.aj = [(i.aj?.[0] || 0) - f * (f > 0 ? .009 : .004), i.aj?.[1] || 0]; }
     // manequim de vitrine por trás das roupas; a cabeça só entra com boné, óculos ou corpo de uma pessoa
     const fem = est ? est.sexo === 'f' : !!corpo, corpoM = await Roupa3D.carregar(fem ? 'manequimf' : 'manequim'), pe = pes ? { bota: .17, chinelo: 0 }[pes.m.nome] ?? .085 : 0;
-    itens.push({ p: {}, vaga: '', m: corpoM, pele: { cores: ['#cdaedd', '#a883bd'] }, aj: [0, Math.max(saia ? .022 : 0, ...itens.filter(i => ['corpo', 'cima', 'baixo'].includes(i.vaga)).map(i => i.aj?.[1] || 0)) + .013], semManga: !est && !acc('bone') && !acc('oculos'), ...(fem ? est ? igual : { piv: corpo.piv, esc: corpo.esc, mov: corpo.mov } : {}), ...(pe ? { poe: [2, pe, 1] } : {}) });
+    itens.push({ p: {}, vaga: '', m: corpoM, pele: { cores: ['#cdaedd', '#a883bd'], malha: corpo || cima && baixo ? null : { cor: '#6b4690', faixa: [baixo ? 1.02 : .64, cima ? 1.02 : 9] } }, aj: [0, Math.max(saia ? .022 : 0, ...itens.filter(i => ['corpo', 'cima', 'baixo'].includes(i.vaga)).map(i => i.aj?.[1] || 0)) + .013], semManga: !est && !acc('bone') && !acc('oculos'), ...(fem ? est ? igual : { piv: corpo.piv, esc: corpo.esc, mov: corpo.mov } : {}), ...(pe ? { poe: [2, pe, 1] } : {}) });
     if (est) await Promise.all(itens.map(async i => { // tudo toma a forma do corpo da pessoa; sapato e o que fica no chão só acompanham
-      const n = i.m.nome, c = await Corpo.campo(est, FEM.test(n) ? 'f' : 'm', SAIAS.test(n) ? 'saia' : SOLTAS.test(n) ? i.poe ? 'dentro' : 'solta' : RETAS.test(n) ? 'reta' : ''), noChao = i === cinto && cinto.piv || n === 'bolsa' || n === 'mochila';
+      const n = i.m.nome, c = await Corpo.campo(est, FEM.test(n) ? 'f' : 'm', !i.vaga ? 'pele' : SAIAS.test(n) ? 'saia' : SOLTAS.test(n) ? i.poe ? 'dentro' : 'solta' : RETAS.test(n) ? 'reta' : ''), noChao = i === cinto && cinto.piv || n === 'bolsa' || n === 'mochila';
       if (i !== pes && !noChao) { i.campo = c; return; } const e = i === pes ? [.155, .07, -.02] : i.m.lo.map((x, k) => (x + i.m.hi[k]) / 2 + (i.mov?.[k] || 0)), d = Roupa3D.levar(c, ...e); if (e[0] < 0) d[0] = -d[0];
       if (i === pes && est.sexo === 'f') { i.piv = [0, 0, -.02]; i.esc = [.93, .93, .93]; d[0] += .011; } i.rig = i === pes ? [d[0], 0, d[2]] : [d[0], 0, 0];
     }));

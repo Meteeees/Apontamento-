@@ -25,11 +25,13 @@
   const FS = `#version 300 es
   precision highp float; precision highp sampler2DArray; in vec3 P, N, N0; in vec2 A, K, F, B; flat in int M; flat in int L; in float D, Y; out vec4 cor;
   uniform sampler2D luz, est, foto; uniform sampler2DArray pano; uniform vec3 olho, poe; uniform vec4 peso, so; uniform float emax, amb, expo, idc; uniform int som; uniform highp int com; uniform vec3 dir[4];
-  uniform vec3 mc[12]; uniform vec4 mp[12]; uniform vec4 mq[12]; uniform vec4 mr[12]; uniform vec4 estq, fq; uniform float estl, fotol; uniform vec3 forro;
+  uniform vec3 mc[12]; uniform vec4 mp[12]; uniform vec4 mq[12]; uniform vec4 mr[12]; uniform vec4 estq, fq; uniform float estl, fotol; uniform vec3 forro, malha; uniform vec2 faixa;
   float til(vec2 t) { float v = texture(luz, (A + t) / vec2(3., 2.)).r; return v * v * emax; }
   vec3 est3(vec3 d, float k) { vec3 r = vec3(0.); for (int i = 0; i < 4; i++) r += peso[i] * exp(k * (dot(d, dir[i]) - 1.)); return r; }
   vec3 tom(vec3 b) { float t = smoothstep(.45, .90, dot(b, vec3(.21, .72, .07))); return b * (1. - .13 * t); }
   vec3 srgb(vec3 c) { return mix(c * 12.92, 1.055 * pow(max(c, 1e-5), vec3(1. / 2.4)) - .055, step(.0031308, c)); }
+  // malha justa do manequim sem roupa: manga curta, bermuda e gola redonda, num corpo de 1,80 m
+  float veste(vec2 q) { float x = abs(q.x), y = q.y; return min(min(y - faixa.x, min(faixa.y, 1.56) - y), min(max(.17 + min((1.30 - y) * .28, .07) - x, y - 1.25 - (x - .23) * .27), length(vec2(x, y - 1.570)) - .088)); }
   void main() {
     if ((L & 4) != 0 && som > 0) discard; if (poe.z > 0. && (L & 4) == 0 && Y < poe.y - .004) discard; if (idc > 0.) { cor = vec4(idc / 255., 0., 0., 1.); return; }
     vec3 V = normalize(olho - P), n = normalize(N); bool verso = !gl_FrontFacing; if (verso) n = -n; float nv = clamp(dot(n, V), 0., 1.);
@@ -38,6 +40,7 @@
     vec3 tc = texture(pano, vec3(K / q.y, q.x)).rgb; float desb = texture(luz, (A + vec2(2., 1.)) / vec2(3., 2.)).r;
     if (estl > .5 && t.y > .5) base = tom(texture(est, (K - estq.zw) * estq.xy).rgb);
     if (fotol > .5 && t.y > .5 && (L & 1) == 0 && !verso) { vec2 u = (F - fq.xy) * fq.zw; vec4 f = texture(foto, vec2(u.x, 1. - u.y)); vec2 z = step(abs(u - .5), vec2(.5)); base = mix(base, tom(f.rgb), f.a * z.x * z.y); }
+    if (faixa.y > 0.) { float d = veste(B); base = mix(base, malha * mix(.72, 1., smoothstep(.009, .012, d)), smoothstep(-.0012, .0012, d)); }
     if (verso || (L & 2) != 0) { E = D; ao = clamp(D / 1.1, 0., 1.); if (verso) base = mix(base, forro, t.z); E = E * amb * 1.15 + .05; }
     else { vec4 K4 = vec4(til(vec2(0, 0)), til(vec2(1, 0)), til(vec2(2, 0)), til(vec2(0, 1))); float a = til(vec2(1, 1));
       // a superfície virou com o corpo da pessoa: acerta a luz já calculada
@@ -133,7 +136,7 @@
   function camera({ giro = 0, alto = 5, centro = [0, 1, 0], altura = 1, dist = 5.2 }, w, h) {
     const { x, y, z } = eixos(giro, alto), o = centro.map((c, i) => c + z[i] * dist), vi = new Float32Array([x[0], y[0], z[0], 0, x[1], y[1], z[1], 0, x[2], y[2], z[2], 0, -dt(x, o), -dt(y, o), -dt(z, o), 1]), n = dist - 1.6, f = dist + 1.6, t = altura / 2 / dist, pr = new Float32Array([1 / (t * w / h), 0, 0, 0, 0, 1 / t, 0, 0, 0, 0, -(f + n) / (f - n), -1, 0, 0, -2 * f * n / (f - n), 0]); return { vp: mult(pr, vi), o };
   }
-  // itens: [{ m, pele: { cores, est, foto, tec }, aj: [encolhe, afasta], esc, piv, mov, poe, semManga, so, campo (veste o corpo da pessoa) ou rig (só acompanha) }]
+  // itens: [{ m, pele: { cores, est, foto, tec, malha: { cor, faixa } }, aj: [encolhe, afasta], esc, piv, mov, poe, semManga, so, campo (veste o corpo da pessoa) ou rig (só acompanha) }]
   function pintar(itens, cam, w, h, id) {
     gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); if (id) gl.disable(gl.BLEND); else gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.useProgram(prog);
     const c = camera(cam, w, h), g = cam.giro || 0; gl.uniformMatrix4fv(U.vp, false, c.vp); gl.uniform3fv(U.olho, c.o); gl.uniform4fv(U.peso, AZ.map(a => pesoEm(a - g))); gl.uniform3fv(U.dir, AZ.flatMap(a => { const r = a * RAD, e = 38 * RAD; return [Math.sin(r) * Math.cos(e), Math.sin(e), Math.cos(r) * Math.cos(e)]; })); gl.uniform1f(U.amb, .62); gl.uniform1f(U.expo, cam.expo || 1.02);
@@ -144,7 +147,7 @@
       gl.uniform3fv(U.mc, C); gl.uniform4fv(U.mp, Q); gl.uniform4fv(U.mq, S); gl.uniform4fv(U.mr, T); gl.uniform3fv(U.lo, m.lo); gl.uniform3fv(U.hi, m.hi); gl.uniform1f(U.emax, m.emax); gl.uniform2fv(U.aj, aj || [0, 0]); gl.uniform3fv(U.esc, esc || [1, 1, 1]); gl.uniform3fv(U.piv, piv || [0, 0, 0]); gl.uniform3fv(U.mov, mov || [0, 0, 0]); gl.uniform3fv(U.poe, poe || [0, 0, 0]); gl.uniform1i(U.som, semManga ? 1 : 0); gl.uniform4fv(U.so, so || [0, 0, 1, 0]); gl.uniform1f(U.idc, id ? n + 1 : 0);
       gl.uniform1i(U.com, campo ? 1 : rig ? 2 : 0); if (rig) gl.uniform3fv(U.rig, rig); if (campo) { gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_3D, tex3(campo)); gl.uniform4fv(U.cg, [...campo.o, 1 / campo.h]); gl.uniform3fv(U.cn, campo.n); }
       const { est, foto } = pele, tx = (o, r) => { if (!o) return vazia; if (o.gl !== gl) { o.gl = gl; o.t = textura(o, r); } return o.t; };
-      gl.uniform3fv(U.forro, lin(m.forro || '#8a8a8a')); gl.uniform1f(U.estl, est ? 1 : 0); gl.uniform4fv(U.estq, est ? [1 / est.L[0], 1 / est.L[1], est.o?.[0] || 0, est.o?.[1] || 0] : [1, 1, 0, 0]); gl.uniform1f(U.fotol, foto ? 1 : 0); gl.uniform4fv(U.fq, foto?.q || [0, 0, 1, 1]);
+      gl.uniform3fv(U.forro, lin(m.forro || '#8a8a8a')); gl.uniform1f(U.estl, est ? 1 : 0); gl.uniform4fv(U.estq, est ? [1 / est.L[0], 1 / est.L[1], est.o?.[0] || 0, est.o?.[1] || 0] : [1, 1, 0, 0]); gl.uniform1f(U.fotol, foto ? 1 : 0); gl.uniform3fv(U.malha, lin(pele.malha?.cor)); gl.uniform2fv(U.faixa, pele.malha?.faixa || [0, 0]); gl.uniform4fv(U.fq, foto?.q || [0, 0, 1, 1]);
       gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, tx(est, est?.espelho ? 'espelho' : 'sim')); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, tx(foto)); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, m.luz); gl.bindVertexArray(m.vao); gl.drawElements(gl.TRIANGLES, m.ni, m.i32 ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, 0);
     }); gl.bindVertexArray(null);
   }

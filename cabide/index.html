@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Cabide</title>
-<meta name="claude:search" content="Guarda-roupa digital: a pessoa fotografa as roupas, o app recorta cada peça, reconhece tipo, cor e estilo, transforma em modelo realista em 3D, com tecido, dobras e a estampa da foto, identifica o produto pelo código da loja e monta o melhor look para o momento e o clima. Tela roxa de noite com detalhes dourados e um palco lilás onde o look aparece vestido, como em foto de loja, e gira. Também chamado de montador de looks, closet virtual ou stylist de roupas.">
+<meta name="claude:search" content="Guarda-roupa digital: a pessoa fotografa as roupas, o app recorta cada peça, reconhece tipo, cor e estilo, transforma em modelo realista em 3D, com tecido, dobras e a estampa da foto, identifica o produto pelo código da loja e monta o melhor look para o momento e o clima. Também escaneia a pessoa por foto de corpo inteiro, com altura, peso, idade e medidas: o manequim toma a forma do corpo e o app analisa se cada roupa combina com ele. Tela roxa de noite com detalhes dourados e um palco lilás onde o look aparece vestido, como em foto de loja, e gira. Também chamado de montador de looks, closet virtual, provador virtual ou stylist de roupas.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Goldman:wght@400;700&display=swap">
@@ -34,6 +34,7 @@
       <div class="cena">
         <div id="trilho" class="trilho" tabindex="0" role="group" aria-label="Looks sugeridos. Use as setas para passar."></div>
         <span id="conta" class="conta" aria-live="polite"></span>
+        <button id="quem" class="quem" data-a="quem"></button>
         <div class="passo" id="passo">
           <button class="redondo" id="ant" aria-label="Look anterior"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>
           <button class="redondo" id="girar" aria-label="Girar look" title="Girar look"></button>
@@ -54,6 +55,8 @@
   </section>
 
   <section id="v-escanear" hidden>
+    <div id="modo" class="seg modo" role="group" aria-label="O que escanear"><button data-a="modo" data-id="roupas" aria-pressed="true">Roupas</button><button data-a="modo" data-id="pessoa" aria-pressed="false">Pessoa</button></div>
+    <div id="e-roupas">
     <div class="escaner">
       <div id="visor" class="visor" aria-hidden="true"></div>
       <div class="escaner-texto">
@@ -68,6 +71,26 @@
       </div>
     </div>
     <div id="fila"></div>
+    </div>
+    <div id="e-pessoa" hidden>
+    <div class="escaner">
+      <div id="visor-p" class="visor" aria-hidden="true"></div>
+      <div class="escaner-texto">
+        <h1>Escaneie quem vai vestir</h1>
+        <p>O manequim e as roupas tomam a forma do corpo, e o app diz se cada look combina com a pessoa.</p>
+        <label class="marca"><input type="checkbox" id="p-adulta">A pessoa tem 18 anos ou mais e concorda com a foto</label>
+        <div class="acoes">
+          <label class="btn chanfro"><input type="file" id="p-camera" accept="image/*" capture="environment">Tirar foto de corpo inteiro</label>
+          <label class="btn"><input type="file" id="p-galeria" accept="image/*">Escolher da galeria</label>
+          <button class="btn liso" data-a="pessoa-nova">Preencher só com as medidas</button>
+        </div>
+        <div id="p-estado" role="status"></div>
+        <ul class="dicas"><li>De pé e de frente, da cabeça aos pés, só uma pessoa.</li><li>Roupa justa, braços e pernas um pouco afastados.</li><li>Celular na altura da cintura, a uns três passos.</li></ul>
+        <p class="apoio">A foto é medida no seu aparelho e descartada. Só os números ficam guardados, na sua área privada.</p>
+      </div>
+    </div>
+    <div id="pessoas"></div>
+    </div>
   </section>
 
   <section id="v-roupas" hidden>
@@ -94,7 +117,9 @@
 <script src="vestir.js"></script>
 <script src="escaner.js"></script>
 <script src="medir.js"></script>
+<script src="analise.js"></script>
 <script src="loja.js"></script>
+<script src="pessoas.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

@@ -57,10 +57,15 @@
     const t = new Float32Array(d.length); for (let r = 0; r < 4; r++) for (let e = 0; e < 3; e++) { t.set(d); for (let z = 0; z < nz; z++) for (let y = baixo; y < Y; y++) for (let x = 0; x < nx; x++) { const i = em(x, y, z), q = [x, y, z][e], a = q ? i - P[e] : e ? i : i + 4, b = q < M[e] - 1 ? i + P[e] : i, sa = !e && !q ? -1 : 1, v0 = (t[a] * sa + 2 * t[i] + t[b]) / 4, v2 = (t[a + 2] + 2 * t[i + 2] + t[b + 2]) / 4; if (r < 3) fora(i, x, z, [v0, 0, v2]); else { const k = Math.min(1, Math.max(0, (X + 1.5 - x) / 2)); d[i] += (v0 - d[i]) * k * kx(x); d[i + 2] += (v2 - d[i + 2]) * k; } } }
     return c;
   }
+  function alisar(c, vezes = 2) { // a pele do manequim sai lisa: tira o serrilhado da grade
+    const { n: [a, b, z], d } = c, P = [4, a * 4, a * b * 4], M = [a, b, z], t = new Float32Array(d.length);
+    for (let r = 0; r < vezes; r++) for (let e = 0; e < 3; e++) { t.set(d); for (let k = 0; k < z; k++) for (let y = 0; y < b; y++) for (let x = 0; x < a; x++) { const i = ((k * b + y) * a + x) * 4, q = [x, y, k][e], u = q ? i - P[e] : e ? i : i + 4, v = q < M[e] - 1 ? i + P[e] : i; for (let j = 0; j < 3; j++) d[i + j] = (t[u + j] * (!j && !e && !q ? -1 : 1) + 2 * t[i + j] + t[v + j]) / 4; } }
+    return c;
+  }
   const CAIMENTO = { solta: { topo: 1.40, cai: .16, borda: .20 }, reta: { topo: .98, cai: .15, borda: .30, perna: true }, saia: { topo: 1.40, cai: .10, borda: .60, lado: 1.22 }, dentro: { topo: 1.40, cai: .16, borda: .20, ate: 1.09 } };
-  // de: corpo em que a peça foi feita ('m' ou 'f'); cai: 'solta' (camiseta, casaco), 'dentro' (camisa para dentro da calça), 'saia' (e vestido), 'reta' (calça e short) ou nada (manequim, acessório)
+  // de: corpo em que a peça foi feita ('m' ou 'f'); cai: 'solta' (camiseta, casaco), 'dentro' (camisa para dentro da calça), 'saia' (e vestido), 'reta' (calça e short), 'pele' (manequim) ou nada (acessório)
   async function campo(est, de, cai) {
-    const ch = est.chave + de + (cai || ''), fim = c => cai ? soltar(c, CAIMENTO[cai]) : c; if (campos.has(ch)) return campos.get(ch); if (campos.size > 12) { const [k, v] = campos.entries().next().value; campos.delete(k); v.then(c => c.gl && c.gl === Roupa3D.gl && c.gl.deleteTexture(c.t)).catch(() => {}); }
+    const ch = est.chave + de + (cai || ''), fim = c => cai === 'pele' ? alisar(c) : cai ? soltar(c, CAIMENTO[cai]) : c; if (campos.has(ch)) return campos.get(ch); if (campos.size > 12) { const [k, v] = campos.entries().next().value; campos.delete(k); v.then(c => c.gl && c.gl === Roupa3D.gl && c.gl.deleteTexture(c.t)).catch(() => {}); }
     const p = (async () => {
       const a = await abrir(est.sexo), K = est.w.length, c = juntar(a, est.w); if (de !== est.sexo) { const v = juntar(a, [...Array(K).fill(0), 1]), [nx, ny, nz] = a.N; for (let z = 0; z < nz; z++) for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) { const i = ((z * ny + y) * nx + x) * 4, q = [a.O[0] + x * a.H + v.d[i], a.O[1] + y * a.H + v.d[i + 1], a.O[2] + z * a.H + v.d[i + 2]], g = Roupa3D.levar(c, Math.max(0, q[0]), q[1], q[2]); for (let k = 0; k < 3; k++) v.d[i + k] += g[k]; } return fim(v); }
       return fim(c);
