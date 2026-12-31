@@ -160,7 +160,7 @@ h3{margin:0;font-size:16px;font-weight:600;line-height:1.3}
 .gente b{display:block;font-weight:600;line-height:1.25;overflow-wrap:anywhere}.gente small{display:block;color:var(--texto2);font-size:14px;line-height:1.35}.gente[aria-pressed=true] small{color:var(--texto)}
 #pessoas{max-width:620px}.visor>svg{height:84%}
 .f-foto.corpo{height:clamp(270px,44dvh,380px);grid-template-columns:minmax(0,1fr)}.f-foto.corpo.dois{grid-template-columns:minmax(0,.62fr) minmax(0,1fr)}
-.contorno{height:86%!important;width:100%!important;object-fit:contain;cursor:default!important}.gira3d{position:relative;width:100%;height:100%;display:grid;place-items:center}.gira3d svg{height:86%}
+.contorno{height:86%!important;width:100%!important;object-fit:contain;cursor:default!important}.gira3d{position:relative;width:100%;height:100%;display:grid;place-items:center}.gira3d>svg{position:absolute;inset:7% 0;width:100%;height:86%}
 .tres{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:end}.tres .rot{font-size:15px}
 .p-so{display:grid;gap:18px}.leitura{background:var(--sup2)}.p-so .duas small{display:block;margin-top:4px;font-size:13px}#p-roupa{display:grid;gap:8px}#p-roupa .rot{margin:0}
 .numeros{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:4px 0}.numeros dt{color:var(--texto2);font-size:14px;line-height:1.3}.numeros dd{margin:0;font-weight:600;font-size:18px;line-height:1.3}.numeros .apoio{font-size:13px;font-weight:400}
