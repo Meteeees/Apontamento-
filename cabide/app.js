@@ -173,7 +173,7 @@
     poe(l.corpo, 'corpo', eixo, 3, 56, 80, '', 2);
     poe(l.pes, 'pes', eixo, 84, LARGURA[l.pes?.tipo] || 33, 14, '', 3);
     poe(l.camada, 'camada', 25, 5, 48, 44, '', 3);
-    const a = l.acc || [], onde = c ? [[14, 54], [35, 54], [14, 74]] : [[88, 8], [88, 30], [88, 52]];
+    const a = l.acc || [], onde = c ? [[14, 54], [35, 54], [14, 74]] : [[88, 14], [88, 35], [88, 56]];
     a.slice(0, 3).forEach((p, i) => poe(p, 'acc', onde[i][0], onde[i][1], 18, 17, '', 4));
     return r;
   }

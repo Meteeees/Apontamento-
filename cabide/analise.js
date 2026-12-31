@@ -51,7 +51,7 @@
     const c = { q, est: e, nome, t, formato, medido: !!medido, tam: tamanhos(q, e), pele: D_TOM(q.pele, PELES), cabelo: D_TOM(q.cabelo, CABELOS), ajuste: q.ajuste || '', cabe: new WeakMap() };
     c.w = { // peso de cada assunto: o que o corpo pede e o que a pessoa quer
       linha: Math.max(t.baixa, alto, t.curta * .3, t.centro * .5, meio * .5, .22 * (1 - t.alta)), perna: Math.max(t.curta, t.baixa * .7, g, alto * .7, .22 * (1 - t.alta)), alta: alto ? 0 : t.alta, meio: Math.max(t.centro, meio), quadril: (metas.has('equilibrio') && t.quadril > .1 ? Math.max(.7, t.quadril) : t.quadril) * (1 - .6 * t.centro), ombro: metas.has('equilibrio') && t.ombro > .1 ? Math.max(.7, t.ombro) : t.ombro,
-      cintura: metas.has('cintura') ? 1 : t.centro > .4 || meio ? 0 : h ? t.marcada * .3 : Math.max(t.marcada * .7, t.reta * .5), pouco: Math.max(t.baixa, t.magro * .7, .35), volume: metas.has('volume') ? 1 : t.magro * .4,
+      cintura: metas.has('cintura') ? 1 : t.centro > .4 || meio ? 0 : h ? t.marcada * .3 : Math.max(t.marcada * .7, t.reta * .5), pouco: Math.max(t.baixa, t.magro * .7, .35), volume: metas.has('volume') ? 1 : t.magro * .7,
     };
     return c;
   }
@@ -65,20 +65,21 @@
     let r = cache.get(p); if (r) return r; const n = Md.texto(p), mo = Md.de(p), f = p.ficha || {}, tem = x => x.test(n), c = p.cores[0], g = sem(f.gola);
     const vol = { justa: 0, reta: 1, larga: 2, oversized: 3 }[f.modelagem] ?? (tem(/oversized|boxy/) ? 3 : tem(/\blarg[ao]\b|wide|pantalona|baggy|\bmom\b|folgad/) ? 2 : tem(/slim|skinny|\bjust[ao]\b|legging|segunda pele|baby ?look|tubinho/) ? 0 : p.tipo === 'moletom' || p.tipo === 'jaqueta' ? 2 : 1);
     r = { mo, vol, L: M.luz(c), lab: M.lab(c.hex), estampa: !p.estampa || p.estampa === 'lisa' ? 0 : p.estampa === 'desenho' ? .5 : 1, curta: tem(/cropped/), alta: tem(/cintura alta|cos alto|hot ?pant/), encorpada: /^(sueter|moletom|jaqueta|jaquetajeans)$/.test(mo),
-      gola: tem(/gola alta|cacharrel|rol[eê]\b/) || /alta|rol[ea]/.test(g) ? -1 : /^(camisa|camisacurta|polo|blazer)$/.test(mo) || tem(/gola v|decote v/) || /\bv\b|aberta|decote/.test(g) ? 1 : 0, estrutura: mo === 'blazer' || mo === 'jaquetajeans' || tem(/ombreira|puffer|estruturad/),
+      gola: tem(/gola alta|cacharrel|rol[eê]\b/) || /alta|rol[ea]/.test(g) ? -1 : /^(camisa|camisacurta|polo|blazer)$/.test(mo) || tem(/gola v|decote v/) || /\bv\b|aberta|decote/.test(g) ? 1 : 0, roda: vol === 1 && (p.tipo === 'saia' || p.tipo === 'vestido') && !tem(/lapis|tubo|macac|reto|reta/), estrutura: mo === 'blazer' || mo === 'jaquetajeans' || tem(/ombreira|puffer|estruturad/),
       fim: mo === 'bermuda' ? 'joelho' : mo === 'short' ? 'curto' : mo === 'jogger' ? 'punho' : tem(/pantacourt|capri|midi/) ? 'canela' : p.tipo === 'saia' || p.tipo === 'vestido' ? tem(/mini|\bcurt[ao]\b/) ? 'curto' : tem(/long[ao]/) ? 'longa' : '' : 'longa' };
     cache.set(p, r); return r;
   }
 
   // ---------- as regras ----------
   // Cada uma soma ou tira um pouco da nota. "poe" recebe o assunto, o valor e a peça que mais pesa nele.
+  const juntas = (a, b) => M.dist(a.lab, b.lab) < .1 || a.L < .45 && b.L < .45 && Math.abs(a.L - b.L) < .17;
   function regras(c, l, poe) {
     const w = c.w, t = c.t, z = p => { let r = c.cabe.get(p); if (r === undefined) c.cabe.set(p, r = p.ficha?.tamanho || p.ficha?.medidas?.length ? tamanho(c, p) : null); return r; }, cabe = p => !p || !z(p) || z(p).nivel === 'certa', { cima, baixo, corpo, camada, pes } = l, a = cima || corpo, A = a && traco(a), B = baixo && traco(baixo), J = camada && traco(camada), P = pes && traco(pes), topo = J || A, dentro = cima && baixo && Md.porDentro(l), alongado = dentro || A?.curta || B?.alta, cinto = (l.acc || []).find(p => p.tipo === 'cinto');
     // linha do corpo: um tom só alonga, contraste forte na cintura corta
     if (corpo) poe('inteira', .05 * w.linha, corpo);
-    else if (B) { const dE = M.dist(A.lab, B.lab), dL = Math.abs(A.L - B.L); let e = dE < .13 ? 1 : dL < .14 ? .5 : dL > .42 ? -1 : dL > .30 ? -.5 : 0; if (camada && e < 0) e *= .45; poe('linha', .10 * w.linha * e, baixo); if (w.alta && dL > .3) poe('divide', .03 * w.alta, baixo); }
+    else if (B) { const tom = juntas(A, B), dL = Math.abs(A.L - B.L); let e = tom ? 1 : dL < .12 ? .4 : dL > .42 ? -1 : dL > .30 ? -.5 : 0; if (camada && e < 0) e *= .45; poe(tom || e <= 0 ? 'linha' : 'suaviza', .10 * w.linha * e, baixo); if (w.alta && dL > .3) poe('divide', .03 * w.alta, baixo); }
     // pernas: calçado, barra e comprimento da parte de cima
-    if (P && B) { const dE = M.dist(P.lab, B.lab), dL = Math.abs(P.L - B.L); if (B.fim === 'longa' || B.fim === 'punho') poe('calcado', .06 * w.perna * (dE < .16 ? 1 : dL > .42 ? -.6 : 0), pes); else if (P.mo === 'bota') poe('bota', -.03 * w.perna, pes); }
+    if (P && B) { const dL = Math.abs(P.L - B.L); if (B.fim === 'longa' || B.fim === 'punho') poe('calcado', .06 * w.perna * (juntas(P, B) ? 1 : dL > .42 ? -.6 : 0), pes); else if (P.mo === 'bota') poe('bota', -.03 * w.perna, pes); }
     if (B) {
       if (!corpo) poe(alongado ? dentro ? 'dentro' : A.curta ? 'cropped' : 'alta' : 'comprida', .08 * w.perna * (alongado ? 1 : A.vol >= 3 ? -1 : A.mo === 'moletom' ? -.4 : 0), alongado && B.alta && !dentro ? baixo : cima);
       const f = { joelho: -.7, canela: -1, curto: .7, punho: -.6 }[B.fim]; if (f) poe(B.fim, .07 * w.perna * f, baixo); if (w.alta && (B.vol >= 2 || B.fim === 'joelho')) poe('proporcional', .03 * w.alta, baixo);
@@ -91,10 +92,11 @@
       poe(topo.L < .45 && !topo.estampa ? 'discreta' : 'clara', .05 * w.meio * (topo.L < .45 && !topo.estampa ? .6 : topo.L > .7 && topo.estampa >= 1 ? -.8 : 0), camada || a);
       if (cinto && dentro && Math.min(Math.abs(traco(cinto).L - A.L), Math.abs(traco(cinto).L - B.L)) > .25) poe('cinto', -.05 * w.meio, cinto);
     }
-    if (!camada && !w.meio && cabe(a) && cabe(baixo)) { if (A.vol === 1 && (!B || B.vol === 1)) poe('acompanha', .014, a); else if (A.vol === 0 && t.magro < .3) poe('desenha', .014, a); }
+    if (!camada && !w.meio && !(corpo && A.roda && (w.quadril || w.ombro)) && cabe(a) && cabe(baixo)) { if (A.vol === 1 && (!B || B.vol === 1)) poe('acompanha', .014, a); else if (A.vol === 0 && t.magro < .3) poe('desenha', .014, a); }
     // ombros e quadril
-    if (B && w.quadril) { poe(B.vol && B.fim !== 'punho' ? 'reta' : 'quadril', .08 * w.quadril * (B.vol === 0 ? -.8 : B.fim === 'punho' ? -.4 : B.vol === 1 ? .4 : .6), baixo); const d = topo.L - B.L; const e = (d > .18 ? 1 : d < -.25 ? -.8 : 0) + (topo.estampa > B.estampa ? .5 : B.estampa > topo.estampa ? -.8 : 0); poe(e > 0 ? 'sobe' : 'desce', .07 * w.quadril * Math.max(-1, Math.min(1, e)), e > 0 ? camada || cima : baixo); }
-    if (B && w.ombro) { poe(B.vol >= 2 ? 'base' : 'fina', .08 * w.ombro * (B.vol >= 2 ? 1 : B.vol === 0 ? -.8 : 0), baixo); const d = topo.L - B.L; const e = (d < -.18 ? 1 : d > .3 ? -.7 : 0) + (B.estampa > topo.estampa ? .5 : topo.estampa > B.estampa ? -.6 : 0); poe(e > 0 ? 'suave' : 'ombros', .07 * w.ombro * Math.max(-1, Math.min(1, e)), camada || cima); }
+    if (B && w.quadril) { poe(B.roda ? 'roda' : B.vol && B.fim !== 'punho' ? 'reta' : 'quadril', .08 * w.quadril * (B.vol === 0 ? -.8 : B.fim === 'punho' ? -.4 : B.vol === 1 && !B.roda ? .4 : .6), baixo); const d = topo.L - B.L; const e = (d > .18 ? 1 : d < -.25 ? -.8 : 0) + (topo.estampa > B.estampa ? .5 : B.estampa > topo.estampa ? -.8 : 0); poe(e > 0 ? 'sobe' : 'desce', .07 * w.quadril * Math.max(-1, Math.min(1, e)), e > 0 ? camada || cima : baixo); }
+    if (B && w.ombro) { poe(B.vol >= 2 || B.roda ? 'base' : 'fina', .08 * w.ombro * (B.vol >= 2 ? 1 : B.roda ? .7 : B.vol === 0 ? -.8 : 0), baixo); const d = topo.L - B.L; const e = (d < -.18 ? 1 : d > .3 ? -.7 : 0) + (B.estampa > topo.estampa ? .5 : topo.estampa > B.estampa ? -.6 : 0); poe(e > 0 ? 'suave' : 'ombros', .07 * w.ombro * Math.max(-1, Math.min(1, e)), camada || cima); }
+    if (corpo) { if (w.quadril) poe(A.roda ? 'roda' : 'quadril', .08 * w.quadril * (A.roda ? .6 : A.vol ? 0 : -.8), corpo); if (w.ombro && A.roda) poe('base', .05 * w.ombro, corpo); }
     if (J?.estrutura) { poe('presenca', .05 * w.quadril, camada); poe('marcado', -.045 * w.ombro, camada); }
     // cintura
     if (w.cintura) { const marca = corpo ? A.vol <= 1 && c.est.sexo === 'f' || cinto : alongado; poe(marca ? 'cintura' : 'esconde', .08 * w.cintura * (marca ? 1 : A.vol >= 2 ? -.8 : 0), a); }
@@ -110,13 +112,14 @@
   const TXT = {
     inteira: () => 'Peça inteira faz uma linha só, sem corte, e alonga.', divide: () => 'O contraste entre cima e baixo divide bem a altura.',
     linha: (p, v) => v > 0 ? 'Cima e baixo em tons próximos: a linha segue sem corte e alonga.' : 'O contraste forte entre cima e baixo corta o corpo ao meio e encurta.',
-    calcado: (p, v) => v > 0 ? `${p.nome} no tom da calça: a perna parece mais longa.` : `${p.nome} em cor bem diferente da calça encurta a perna.`, bota: p => `${p.nome} com a perna de fora corta a canela.`,
+    suaviza: () => 'Cima e baixo com claridade parecida: o corte entre eles fica suave.',
+    calcado: (p, v) => v > 0 ? `${p.nome} em tom próximo ao da calça: a perna parece mais longa.` : `${p.nome} em cor bem diferente da calça encurta a perna.`, bota: p => `${p.nome} com a perna de fora corta a canela.`,
     dentro: () => 'Com a parte de cima por dentro, a perna parece mais longa.', cropped: p => `${p.nome} sobe a cintura e alonga a perna.`, alta: () => 'A cintura alta alonga a perna.', comprida: p => `${p.nome} por fora cobre o quadril e encurta a perna.`,
     joelho: p => `${p.nome} termina no joelho e corta a perna.`, canela: p => `${p.nome} termina no meio da canela e encurta a perna.`, curto: p => `${p.nome} fica acima do joelho e alonga a perna.`, punho: p => `${p.nome} prende no tornozelo e encurta a perna.`,
     proporcional: (p, v, c) => `${p.nome} fica proporcional à altura de ${c.nome}.`, pantalona: p => `${p.nome} com a parte de cima curta ou por dentro mantém a proporção.`, pantalonaSolta: p => `${p.nome} com blusa solta por cima encurta. Por dentro funciona melhor.`, tecido: (p, v, c) => `Muito tecido em cima e embaixo: ${c.nome} some dentro da roupa.`,
     aberta: p => `${p.nome} por cima cria uma linha na vertical e afina o meio.`, justa: p => `${p.nome} marca o meio do corpo. Uma peça reta cai melhor.`, cai: p => `${p.nome} cai sem marcar o meio do corpo.`, discreta: p => `${p.nome}, em cor escura e lisa, deixa o meio do corpo discreto.`, clara: p => `${p.nome}, clara e estampada, puxa o olhar para o meio do corpo.`, cinto: p => `${p.nome} em contraste para o olhar no meio do corpo.`,
     acompanha: () => 'Corte reto: acompanha o corpo sem apertar nem sobrar.', desenha: p => `${p.nome} desenha a silhueta.`,
-    reta: p => `${p.nome} desce em linha reta do quadril e equilibra com os ombros.`, quadril: p => `${p.nome} chama atenção para o quadril.`, sobe: () => 'Cima mais clara ou estampada que a parte de baixo: o olhar sobe.', desce: p => `${p.nome} é a parte que mais chama atenção e puxa o olhar para o quadril.`,
+    reta: p => `${p.nome} desce em linha reta do quadril e equilibra com os ombros.`, quadril: p => `${p.nome} chama atenção para o quadril.`, roda: p => `${p.nome} abre a partir da cintura e passa leve pelo quadril.`, sobe: () => 'Cima mais clara ou estampada que a parte de baixo: o olhar sobe.', desce: p => `${p.nome} é a parte que mais chama atenção e puxa o olhar para o quadril.`,
     base: p => `O volume embaixo, com ${p.nome.charAt(0).toLowerCase() + p.nome.slice(1)}, equilibra os ombros.`, fina: p => `${p.nome} afina embaixo e faz os ombros parecerem maiores.`, suave: () => 'Mais escuro em cima que embaixo: suaviza os ombros.', ombros: p => `${p.nome} chama atenção para os ombros.`, presenca: p => `${p.nome} dá presença aos ombros e equilibra o quadril.`, marcado: p => `${p.nome} tem ombro marcado e alarga ainda mais os ombros.`,
     cintura: () => 'A cintura aparece e a silhueta ganha forma.', esconde: p => `${p.nome} por fora esconde a cintura.`, pescoco: () => 'A abertura no pescoço alonga.', golaalta: () => 'A gola alta encurta o pescoço.', apaga: p => `${p.nome} tem quase a cor da pele e apaga o rosto.`, ilumina: p => `${p.nome} se destaca da pele e ilumina o rosto.`,
     rosto: (p, v) => v > 0 ? `${p.nome} acompanha o contraste entre a pele e o cabelo.` : `${p.nome} tem contraste bem diferente do que há entre a pele e o cabelo.`,
@@ -132,9 +135,9 @@
   function ver(c, l) {
     const r = []; let n = BASE; regras(c, l, (id, v, p, z) => { n += v; if (Math.abs(v) >= .009) r.push({ id, v, p, z }); }); r.sort((a, b) => Math.abs(b.v) - Math.abs(a.v)); const ditos = new Set(), itens = [];
     for (const x of r) { if (ditos.has(x.id)) continue; ditos.add(x.id); itens.push({ id: x.id, v: x.v, bom: x.v > 0, p: x.p, texto: dizer(x.id, x.p, x.v, c, x.z) }); }
-    n = Math.max(.2, Math.min(1, n)); return { nota: n, veredito: veredito(n), itens };
+    n = Math.max(.2, Math.min(1, n)); return { nota: n, veredito: veredito(n, itens), itens };
   }
-  const veredito = n => n >= .88 ? 'Valoriza muito' : n >= .82 ? 'Valoriza' : n >= .74 ? 'Fica bem' : n >= .64 ? 'Dá para ajustar' : 'Pede ajuste';
+  const veredito = (n, itens = []) => n >= .88 && itens.every(i => i.v > -.015) ? 'Valoriza muito' : n >= .82 ? 'Valoriza' : n >= .74 ? 'Fica bem' : n >= .64 ? 'Dá para ajustar' : 'Pede ajuste';
 
   // ---------- uma peça sozinha, e o guia da pessoa ----------
   const semNome = (x, n) => { const r = n && x.startsWith(n) ? x.slice(n.length).replace(/^[:,]? /, '') : ''; return r && r.length < x.length - n.length ? r[0].toUpperCase() + r.slice(1) : x; }; // o nome já está no título
@@ -143,7 +146,7 @@
   // compara o corpo com uma roupa neutra e com a peça no lugar: a diferença é o que a peça faz
   function peca(c, p) {
     const v = D.TIPO[p.tipo].vaga; if (v === 'acc') return null; const l = v === 'corpo' ? { corpo: p, pes: FUNDO.pes, acc: [] } : { ...FUNDO, [v]: p, acc: [] }, base = new Map(); regras(c, { ...FUNDO, acc: [] }, (id, x) => base.set(id, (base.get(id) || 0) + x));
-    const r = ver(c, l), itens = r.itens.filter(i => i.p === p && Math.abs(i.v - (base.get(i.id) || 0)) > .008 && !['linha', 'calcado', 'divide'].includes(i.id)).map(i => ({ ...i, texto: semNome(i.texto, p.nome) })), soma = itens.reduce((s, i) => s + i.v, 0), n = Math.max(.2, Math.min(1, BASE + soma)); return { nota: n, veredito: veredito(n), itens, tamanho: tamanho(c, p) };
+    const r = ver(c, l), itens = r.itens.filter(i => i.p === p && Math.abs(i.v - (base.get(i.id) || 0)) > .008 && !['linha', 'calcado', 'divide'].includes(i.id)).map(i => ({ ...i, texto: semNome(i.texto, p.nome) })), soma = itens.reduce((s, i) => s + i.v, 0), n = Math.max(.2, Math.min(1, BASE + soma)); return { nota: n, veredito: veredito(n, itens), itens, tamanho: tamanho(c, p) };
   }
   const CORTES = [
     ['Camiseta justa', 'cima', 'camiseta', { modelagem: 'justa' }], ['Camiseta reta', 'cima', 'camiseta', { modelagem: 'reta' }], ['Camiseta oversized', 'cima', 'camiseta', { modelagem: 'oversized' }], ['Moletom', 'cima', 'moletom', {}], ['Blazer', 'camada', 'blazer', {}], ['Jaqueta', 'camada', 'jaqueta', {}],

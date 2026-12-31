@@ -11,6 +11,15 @@ def sim(n, f):
     if os.path.exists(a) and '--sim' not in sys.argv: return pickle.load(open(a, 'rb'))
     p = f(); guarda(n, p); return p
 def gradeM(**k): return grade('male_sdf.npz', **k)
+def desprega(p, bolas, n=160):
+    '''abre pregas fechadas que a simulação deixou: alisa só dentro das bolas (x, y, z, raio)'''
+    from scipy.sparse import coo_matrix
+    T = p.T; E = np.concatenate([T[:, [0, 1]], T[:, [1, 2]], T[:, [2, 0]]]); E = np.concatenate([E, E[:, ::-1]]); M = coo_matrix((np.ones(len(E)), (E[:, 0], E[:, 1])), (len(p.X), len(p.X))).tocsr(); M.data[:] = 1; g = np.maximum(np.asarray(M.sum(1)).ravel(), 1)[:, None]
+    w = np.zeros(len(p.X))
+    for *c, r in bolas: q = np.clip(1 - np.linalg.norm(p.X - ar(c), axis=1) / r, 0, 1); w = np.maximum(w, q * q * (3 - 2 * q))
+    w = (np.minimum(1, w * 2.2) * .7)[:, None]
+    for _ in range(n): p.X = p.X + w * (M @ p.X / g - p.X)
+    return p
 def corpo_calca():
     '''corpo já com calça, para a barra da parte de cima cair por fora dela'''
     G, J = gradeM()
@@ -25,7 +34,7 @@ def faz_camisa(curta=False, tri='tricoline'):
         for l in 'lr': P.append(t.manga(J, l, .575, .200, .135, tri, punho=(.112,))); q, cc = t.punho(l, .575, .112, .062); P.append(q); c += cc
     p = Peca(P + gl_, c, .0115); return assenta(p, G, None, dobra=vinco([('pe', 'aba')]), t=(.25, .6, 1.3, .45), folga=.0045, esp0=.0045)
 def det_camisa(nome, curta=False):
-    p = sim(nome, lambda: faz_camisa(curta)); t = t_camisa(curta); m = Modelo(nome); r = detalhes_malha(m, 0, p, t, 2); yo = t.yo; lc = .0165; topo = yo - t.prof; base = -t.bc
+    p = sim(nome, lambda: faz_camisa(curta)); p = p if curta else desprega(p, [(-.213, 1.383, .076, .042), (.215, 1.390, .080, .038)]); t = t_camisa(curta); m = Modelo(nome); r = detalhes_malha(m, 0, p, t, 2); yo = t.yo; lc = .0165; topo = yo - t.prof; base = -t.bc
     for a in ('frente', 'costas'): r.barra(a, 'barra', .008, .0006, .0003); [r.emenda((a, 'gola' + l), ('pe', a + 'gola' + l), alt=.0004, sulco=.0012, ruga=.00015) for l in 'ED']
     r.chapa('frente', [(-lc, base - .02), (lc, base - .02), (lc, topo + .01), (-lc, topo + .01)], .0012)
     bx, by, bw, bh = .088, yo - .235, .056, .125; bol = ar([(bx - bw, by), (bx - bw, by - bh * .9), (bx, by - bh), (bx + bw, by - bh * .9), (bx + bw, by)]); r.chapa('frente', bol, .0009)

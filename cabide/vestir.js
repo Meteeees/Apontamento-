@@ -147,7 +147,7 @@
     if (acc('bolsa')) acc('bolsa').mov = [-.05, 0, 0];
     if (pes?.m.nome === 'chinelo') pes.aj = [0, -.016];
     if (joia?.m.nome === 'corrente') joia.aj = [0, -.014];
-    if (est && folga) for (const i of [corpo, baixo, cima, camada]) if (i) { const f = folga(i.p); if (f) i.aj = [(i.aj?.[0] || 0) - f * (f > 0 ? .009 : .004), i.aj?.[1] || 0]; }
+    if (est && folga) for (const i of [corpo, baixo, camada, camada || dentro ? null : cima]) if (i) { const f = Math.min(folga(i.p), i === baixo && cima && !dentro ? .6 : 2); if (f) i.aj = [-f * (f > 0 ? .011 : .004), i.aj?.[1] || 0]; } // só na camada de fora; calça larga não fura a camisa
     // manequim de vitrine por trás das roupas; a cabeça só entra com boné, óculos ou corpo de uma pessoa
     const fem = est ? est.sexo === 'f' : !!corpo, corpoM = await Roupa3D.carregar(fem ? 'manequimf' : 'manequim'), pe = pes ? { bota: .17, chinelo: 0 }[pes.m.nome] ?? .085 : 0;
     itens.push({ p: {}, vaga: '', m: corpoM, pele: { cores: ['#cdaedd', '#a883bd'], malha: corpo || cima && baixo ? null : { cor: '#6b4690', faixa: [baixo ? 1.02 : .64, cima ? 1.02 : 9] } }, aj: [0, Math.max(saia ? .022 : 0, ...itens.filter(i => ['corpo', 'cima', 'baixo'].includes(i.vaga)).map(i => i.aj?.[1] || 0)) + .013], semManga: !est && !acc('bone') && !acc('oculos'), ...(fem ? est ? igual : { piv: corpo.piv, esc: corpo.esc, mov: corpo.mov } : {}), ...(pe ? { poe: [2, pe, 1] } : {}) });
