@@ -58,7 +58,7 @@ export function ler(px, w, h) {
     simetria: medirSimetria(grade), reflexo: medirReflexo(grade, horizonte),
     ceu: acharCeu(grade, luz), verde: fracao(grade, (L, A, B) => L > 12 && A < -6 && B > 4), brasa: brasa(grade, horizonte),
     borda: mgm, textura: medirTextura(grade), corta: { topo: topoCortado(grade), lado: ladoCortado(grade) },
-    sal: interesse, detalhe: grade.det,
+    sal: interesse, detalhe: grade.det, liso: grade.L.map((_, i) => grade.det[i] < 0.022 && Math.hypot(grade.A[i], grade.B[i]) < 12 ? 1 : 0), // liso e sem cor: céu branco, parede
     massa: acharMassa(interesse)
   };
 }
@@ -250,7 +250,9 @@ function ladoCortado({ L, A, B, alt }) {
     const X = k => s > 0 ? GX - 1 - k : k, W = new Uint8Array(GY);
     for (let y = 0; y < GY; y++) { const b = y * GX + X(0); let k = 1; while (k < 12 && dE(b, y * GX + X(k)) < 8) k++; const d = dE(b, y * GX + X(k + 1)); if (k <= 9 && d > 11 && dE(y * GX + X(Math.max(0, k - 2)), y * GX + X(k + 1)) > d * 0.7) W[y] = k; } // salto de uma vez: céu em degradê não conta
     let mel = null; for (let y = 0; y < GY; y++) { if (!W[y]) continue; let f = y, q = 0, mi = W[y], ma = W[y], so = 0, n = 0, falha = 0; for (; f < GY; f++) { const w = W[f]; if (!w || w > ma + 3 || w + 3 < mi || (f > y && W[f - 1] && dE(f * GX + X(0), (f - 1) * GX + X(0)) > 24)) { if (++falha > 2) break; continue; } if (Math.max(ma, w) - Math.min(mi, w) > 3) break; mi = Math.min(mi, w); ma = Math.max(ma, w); so += w; n++; falha = 0; q = f; } if (n && (!mel || n > mel.n)) mel = { n, y0: y / GY, y1: (q + 1) / GY, larg: so / n / GX }; }
-    return mel && mel.n >= 11 && mel.larg >= 0.12 && mel.larg <= 0.36 && mel.y0 < 0.42 && alt[X(0)] / GY - mel.y0 < (mel.y1 - mel.y0) * 0.5 ? { ...mel, lado: s } : null; // a faixa não pode ser o próprio céu
+    if (!mel || mel.n < 11 || mel.larg < 0.12 || mel.larg > 0.36 || mel.y0 >= 0.42) return null;
+    const ceu = k => alt[X(k)] / GY - mel.y0 >= (mel.y1 - mel.y0) * 0.5, depois = Math.round(mel.larg * GX) + 2; // se a faixa é céu e o vizinho não, o cortado é o vizinho; céu com céu de outra cor é parede lisa contra o céu
+    return ceu(0) && !ceu(depois) ? null : { ...mel, lado: s };
   }, e = ve(-1), d = ve(1); return e && d ? null : e || d; // dos dois lados é moldura, não defeito
 }
 

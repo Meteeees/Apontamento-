@@ -6,7 +6,7 @@ const CACHE_IA = 'mr-ia-1.4.0'; // modelos (~35 MB): guardados na primeira vez q
 const ARQUIVOS = [
   './', 'index.html', 'css/mirante.css', 'manifest.webmanifest', 'icones/icone.svg', 'icones/icone-192.png', 'icones/icone-512.png', 'icones/icone-mascara-512.png', 'icones/apple-touch-icon.png',
   'fontes/barlow-400.woff2', 'fontes/barlow-600.woff2', 'fontes/barlow-700.woff2', 'fontes/goldman-700.woff2',
-  'js/app.js', 'js/banco.js', 'js/camera.js', 'js/captura.js', 'js/cena.js', 'js/empilhar.js', 'js/enquadre.js', 'js/filmes.js', 'js/fotografo.js', 'js/guia.js', 'js/ideias.js', 'js/laboratorio.js', 'js/leitura.js', 'js/moldura.js', 'js/objetos.js', 'js/olho.js', 'js/olho-worker.js', 'js/pref.js', 'js/receitas.js', 'js/revelar.js', 'js/sensores.js', 'js/tela-ajustes.js', 'js/tela-foto.js', 'js/tela-rolo.js', 'js/ui.js', 'js/visor.js'
+  'js/app.js', 'js/banco.js', 'js/camera.js', 'js/captura.js', 'js/cena.js', 'js/empilhar.js', 'js/enquadre.js', 'js/filmes.js', 'js/fotografo.js', 'js/guia.js', 'js/ideias.js', 'js/laboratorio.js', 'js/leitura.js', 'js/mira.js', 'js/moldura.js', 'js/objetos.js', 'js/olho.js', 'js/olho-worker.js', 'js/pref.js', 'js/receitas.js', 'js/revelar.js', 'js/sensores.js', 'js/tela-ajustes.js', 'js/tela-foto.js', 'js/tela-rolo.js', 'js/ui.js', 'js/visor.js'
 ];
 
 self.addEventListener('install', e => {

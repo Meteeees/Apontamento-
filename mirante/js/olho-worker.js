@@ -15,7 +15,7 @@ import { ler, nitidez, luzRosto, colunaAcima, LARG, ALT } from './leitura.js';
 import { somarClasses, decidirCena, NOMES } from './cena.js';
 import { melhorQuadro, quadroCentral, pontuar } from './enquadre.js';
 import { avaliar, critica, DICAS } from './fotografo.js';
-import { volta } from './sensores.js';
+import { MIRA, prender } from './mira.js';
 
 const IA = new URL('../ia/', import.meta.url).href;
 const M = {}; let V = null, FS = null, carregando = null;
@@ -107,7 +107,7 @@ function perto(b, v, foco, rosto) {
 }
 
 // ---------- estado entre quadros ----------
-const ZERO = () => ({ det: null, tDet: -1e9, cls: null, nomes: [], tCls: -1e9, pose: null, tPose: -1e9, cena: null, cand: null, tCand: 0, q: null, nota: null, dica: null, tDica: 0, calada: {}, meta: null, cand2: null, fim: null, n: 0 });
+const ZERO = () => ({ det: null, tDet: -1e9, cls: null, nomes: [], tCls: -1e9, pose: null, tPose: -1e9, cena: null, cand: null, tCand: 0, q: null, nota: null, dica: null, tDica: 0, calada: {}, meta: null, cand2: null, fim: null, usadas: {}, n: 0 });
 let E = ZERO();
 
 function analisar(b, m) {
@@ -142,36 +142,8 @@ function analisar(b, m) {
   }
   E.q = q;
   const av = avaliar(c, v, sens, q, op); E.nota = E.nota == null ? av.nota : E.nota + (av.nota - E.nota) * (av.nota < E.nota ? 0.5 : 0.35);
-  prender(av, c, v, q, sens, op, t); const dica = escolherDica(av, t); if (dica && !MIRA.has(dica.id)) av.alvo = null; // um pedido por vez: passo para trás e círculo juntos confundem
+  prender(E, av, c, v, q, sens, op, t); const dica = escolherDica(av, t); if (dica && !MIRA.has(dica.id)) av.alvo = null; // um pedido por vez: passo para trás e círculo juntos confundem
   return { t: 'visao', id: m.id, ms: performance.now() - t, ...resumo(c, v, av, q), nota: Math.round(E.nota), dica };
-}
-
-const MIRA = new Set(['mira_esq', 'mira_dir', 'mira_cima', 'mira_baixo', 'centro', 'ceu_bonito', 'ceu_vazio', 'topo_cortado', 'corta_esq', 'corta_dir']), G = 180 / Math.PI;
-/** Um fotógrafo escolhe um ponto e leva você até ele. O alvo fica preso a uma direção do mundo; só muda se outro bem melhor insistir, e some quando você chega. */
-function prender(av, c, v, q, s, op, t) {
-  if (op.fixo || !s.temSensor || s.yaw == null || Math.abs(s.pitch) > 60) { E.meta = E.cand2 = null; return; }
-  const L = s.frontal ? -1 : 1, lim = (a, m) => Math.max(-m, Math.min(m, a)), cx = q.x + q.w / 2, cy = q.y + q.h / 2, dic = av.dicas.find(d => MIRA.has(d.id)), al = av.alvo;
-  const pos = d => ({ x: 0.5 + L * Math.tan(lim(volta(d.yaw - s.yaw), 70) / G) / (2 * s.tanH), y: 0.5 - Math.tan(lim(d.pitch - s.pitch, 70) / G) / (2 * s.tanV) }), entre = (a, b) => Math.hypot(volta(a.yaw - b.yaw) * Math.cos(a.pitch / G), a.pitch - b.pitch);
-  let n = al && dic ? { yaw: volta(s.yaw + L * Math.atan((al.x - 0.5) * 2 * s.tanH) * G), pitch: s.pitch - Math.atan((al.y - 0.5) * 2 * s.tanV) * G, ganho: dic.ganho, id: dic.id, livre: !!al.livre, dx: al.x - cx, dy: al.y - cy, tipo: c.tipo } : null, m = E.meta;
-  if (n && !E.meta && n.ganho < (E.nota >= 80 ? 0.11 : 0.045)) n = null; // quadro bom só merece mudança que compense
-  // recém-chegado: não manda voltar pelo mesmo caminho por uma melhora pequena
-  const f = E.fim; if (f && n && t - f.t < 10000 && entre(f, { yaw: s.yaw, pitch: s.pitch }) < 25) { const k = (n.dx * f.dx + n.dy * f.dy) / (Math.hypot(n.dx, n.dy) * Math.hypot(f.dx, f.dy) + 1e-6); if (n.ganho < (k > 0.5 && !n.livre ? 0 : k < -0.3 ? 0.2 : 0.1)) n = null; }
-  const fim = () => { if (E.dica && MIRA.has(E.dica.id)) E.dica = null; E.fim = { yaw: m.yaw, pitch: m.pitch, dx: m.dx, dy: m.dy, t }; m = E.meta = null; };
-  if (m && (m.tipo !== c.tipo || entre(m, s) > 45)) m = E.meta = null;
-  if (m) {
-    const p = pos(m); if (Math.abs(p.x - cx) < 0.035 && Math.abs(p.y - cy) < 0.035) fim();
-    else {
-      const bom = n && (!m.livre || pontuar({ x: p.x - q.w / 2, y: p.y - q.h / 2, w: q.w, h: q.h }, c, v, q.escala).nota > q.nota + 0.012), longe = n ? entre(n, m) : 0; // o lugar prometido continua valendo a pena, visto daqui?
-      if (bom) m.tSem = 0; else if (t - (m.tSem ||= t) > 600) fim();
-      if (m && n) { if (longe > 7) { if (n.ganho > m.ganho * 1.4) { if (t - (m.tOutro ||= t) > 900) m = E.meta = n; } else m.tOutro = 0; } else { m.yaw = volta(m.yaw + volta(n.yaw - m.yaw) * 0.12); m.pitch += (n.pitch - m.pitch) * 0.12; m.ganho += (n.ganho - m.ganho) * 0.3; m.tOutro = 0; } }
-    }
-  } else if (n) { // só promete um ponto depois de vê-lo firme por um instante
-    const k = E.cand2; if (k && entre(k, n) < 9) { k.yaw = volta(k.yaw + volta(n.yaw - k.yaw) * 0.4); k.pitch += (n.pitch - k.pitch) * 0.4; if (t - k.t > 320) { m = E.meta = { ...n, yaw: k.yaw, pitch: k.pitch }; E.cand2 = null; } } else E.cand2 = { yaw: n.yaw, pitch: n.pitch, t };
-  } else E.cand2 = null;
-  av.dicas = av.dicas.filter(d => !MIRA.has(d.id)); av.alvo = null; if (!m) return;
-  const p = pos(m), dx = p.x - cx, dy = p.y - cy, h = Math.abs(dx) * op.prop, w = Math.abs(dy); if (m.deLado == null || (m.deLado ? w > h * 1.6 : h > w * 1.6)) m.deLado = h > w;
-  const id = m.deLado ? (m.id === 'centro' || (m.id === 'corta_dir' && dx > 0) || (m.id === 'corta_esq' && dx < 0) ? m.id : dx > 0 ? 'mira_dir' : 'mira_esq') : dy < 0 ? (m.id === 'ceu_bonito' || m.id === 'topo_cortado' ? m.id : 'mira_cima') : m.id === 'ceu_vazio' ? m.id : 'mira_baixo';
-  av.alvo = { x: p.x, y: p.y, dx, dy }; av.dicas.push({ id, ganho: m.ganho, seta: m.deLado ? (dx > 0 ? 'dir' : 'esq') : dy < 0 ? 'cima' : 'baixo' }); av.dicas.sort((a, b) => b.ganho - a.ganho);
 }
 
 /* conselho que depende do lugar, da hora ou da pessoa: lido e não seguido, sai de cena por um minuto. Fotógrafo bom não insiste. */

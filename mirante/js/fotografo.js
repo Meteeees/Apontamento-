@@ -1,6 +1,6 @@
 /* O fotógrafo: dá a nota da foto antes do clique e escolhe a única dica que mais melhora ela agora.
    Funções puras. Recebe a cena (cena.js), as medidas (leitura.js), os sensores e o recorte (enquadre.js). */
-import { melhorQuadro } from './enquadre.js';
+import { melhorQuadro, vazio } from './enquadre.js';
 
 const lim = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v;
 const G = 180 / Math.PI;
@@ -40,6 +40,7 @@ export const DICAS = {
   topo_predio: ['O topo está cortado: afaste-se ou mostre só um detalhe', 'tras', 'Prédio inteiro ou detalhe de perto. O meio-termo parece erro.'],
   corta_esq: ['Tem algo cortado à esquerda: mostre inteiro ou tire', 'esq', 'O que é cortado pela metade na borda rouba o olhar. Vire para ele ou para o outro lado.'],
   corta_dir: ['Tem algo cortado à direita: mostre inteiro ou tire', 'dir', 'O que é cortado pela metade na borda rouba o olhar. Vire para ele ou para o outro lado.'],
+  vazio: ['Falta assunto: chegue perto de algo que chame o olhar', 'frente', 'Céu branco ou parede lisa ocupando quase tudo deixa a foto sem história.'],
   sol_alto: ['Sol alto: esta vista rende mais no fim da tarde', 'luz', 'Com o sol baixo as sombras ficam longas e a cor esquenta.'],
   fundo: ['Fundo cheio: dê dois passos para o lado', 'volta', 'Fundo simples faz o assunto saltar.'],
   poste: ['Tem algo saindo da cabeça: dê um passo para o lado', 'volta', 'Poste, galho ou quadro atrás da cabeça gruda nela na foto.'],
@@ -169,6 +170,9 @@ function notaQuadro(c, v, s, q, op, poe) {
   }
   if (['paisagem', 'mar'].includes(c.tipo) && v.horizonte.forca > 0.35 && v.horizonte.y < 0.62 && !c.figurantes?.length) { // chão vazio
     let d = 0, k = 0; for (let y = 24; y < 32; y++) for (let x = 0; x < 24; x++) { d += v.detalhe[y * 24 + x]; k++; } const vazio = rampa(d / k, 0.05, 0.02); if (vazio > 0.4) { poe('frente', 1, 0.14 * vazio); n -= 0.05 * vazio; }
+  }
+  if (larga || reto || c.tipo === 'objeto') { // céu branco ou parede lisa em quase tudo
+    const vz = vazio(q, v), so = v.massa.area < 0.14 ? lim(v.massa.forca * 1.6 - 0.3) : 0, falta2 = rampa(vz, 0.52, 0.8) * (1 - so); if (falta2 > 0.1) { n -= 0.4 * falta2; poe('vazio', 1, 0.5 * falta2); }
   }
   if (c.tipo === 'por_do_sol' && v.massa.area > 0.2 && v.fuga.forca < 0.3) poe('silhueta', 1, 0.1);
   return { nota: lim(n), alvo };

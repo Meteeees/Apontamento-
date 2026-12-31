@@ -123,6 +123,13 @@ function pesoNaBorda(C, v) {
   return lim(s / (n || 1) * 5);
 }
 
+/** Quanto do recorte é liso e sem cor (0..1). Com um assunto pequeno e claro, o vazio vira respiro e não conta. */
+export function vazio(C, v) {
+  const GX = 24, GY = 32, S = v.liso; if (!S) return 0; let s = 0, n = 0;
+  for (let y = Math.max(0, Math.round(C.y * GY)); y < Math.min(GY, Math.round((C.y + C.h) * GY)); y++) for (let x = Math.max(0, Math.round(C.x * GX)); x < Math.min(GX, Math.round((C.x + C.w) * GX)); x++) { s += S[y * GX + x]; n++; }
+  return s / (n || 1);
+}
+
 function junta(p, pesos, esc, custoZoom) {
   let s = 0, t = 0; for (const k in pesos) { s += (p[k] ?? 1) * pesos[k]; t += pesos[k]; }
   return { nota: lim(s / t - custoZoom * (esc - 1) - Math.max(0, esc - 2.2) * 0.15), partes: p };
