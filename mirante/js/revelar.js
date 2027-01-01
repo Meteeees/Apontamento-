@@ -5,13 +5,18 @@ import { tabela, TAB, K_LOG, LOG_MAX } from './filmes.js';
 const V = `#version 300 es
 in vec2 p; out vec2 uv; uniform float vira; void main(){ uv = vec2(p.x*.5+.5, vira>0. ? .5-p.y*.5 : p.y*.5+.5); gl_Position = vec4(p,0.,1.); }`;
 const CAB = `#version 300 es
-precision highp float; precision highp sampler3D; in vec2 uv; out vec4 cor; const vec3 Y = vec3(.2126,.7152,.0722);
+precision highp float; precision highp sampler2D; precision highp sampler3D; in vec2 uv; out vec4 cor; const vec3 Y = vec3(.2126,.7152,.0722);
 vec3 lin(vec3 c){ return mix(c/12.92, pow((c+.055)/1.055, vec3(2.4)), step(.04045, c)); }
 vec3 cod(vec3 c){ c = max(c, 0.); return mix(c*12.92, 1.055*pow(c, vec3(1./2.4))-.055, step(.0031308, c)); }
 `;
 const FONTE = `uniform sampler2D src; uniform mat3 M; uniform float gama;
 vec2 mapa(vec2 p){ vec3 q = M*vec3(p,1.); return q.xy/q.z; }
 vec3 pega(vec2 p){ vec3 c = texture(src, mapa(p)).rgb; return gama>0. ? lin(c) : c; }
+`;
+// foto parada: quatro amostras por pixel, num tamanho acima do necessário, e depois um realce do contorno
+const FINO = `uniform vec2 pxs; uniform float afia;
+vec3 fino(vec2 p){ if(pxs.x<=0.) return pega(p); return .25*(texture(src, mapa(p+vec2(.125,.375)*pxs), -.9).rgb+texture(src, mapa(p+vec2(-.375,.125)*pxs), -.9).rgb+texture(src, mapa(p+vec2(.375,-.125)*pxs), -.9).rgb+texture(src, mapa(p+vec2(-.125,-.375)*pxs), -.9).rgb); }
+vec3 realce(vec3 c, vec2 p){ vec3 d = c-.5*(texture(src, mapa(p), 1.).rgb+texture(src, mapa(p), 1.8).rgb); float l = dot(c, Y)*.3+.002; return max(c+clamp(d*afia, -l, l), 0.); }
 `;
 const F = {
   // miniatura linear do recorte: base para luz, halo, névoa e desfoque
@@ -26,25 +31,30 @@ void main(){ vec4 s = texture(t, uv)*.1964; s += (texture(t, uv+d*1.4118)+textur
   pontos: CAB + `uniform sampler2D t, m; void main(){ cor = vec4(max(texture(t, uv).rgb-texture(m, uv).rgb*1.35, 0.), 1.); }`, // só lâmpada e reflexo pequeno, não o céu inteiro
   soma: CAB + `uniform sampler2D t; uniform float k; void main(){ cor = texture(t, uv)*k; }`,
   // filtro guiado: separa claridade geral de detalhe sem criar auréola
-  g1: CAB + `uniform sampler2D t, m; uniform float comM; uniform vec3 ex; uniform vec3 pr;
-void main(){ vec3 c = texture(t, uv).rgb; if(comM<.5) c = max(c-pr, 0.)*ex; float l = log2(dot(c, Y)+(comM<.5 ? .0004 : .004)); if(comM<.5) cor = vec4(l, l*l, 0., 1.); else { float p = texture(m, uv).r; cor = vec4(l, l*l, p, l*p); } }`,
-  g2: CAB + `uniform sampler2D t; uniform float comM; uniform float eps;
-void main(){ vec4 s = texture(t, uv); float v = max(0., s.y-s.x*s.x); float a, b; if(comM<.5){ a = v/(v+eps); b = s.x*(1.-a); } else { a = (s.w-s.x*s.z)/(v+eps); b = s.z-a*s.x; } cor = vec4(a, b, s.z, 1.); }`,
+  g1: CAB + `uniform sampler2D t; uniform vec3 ex, pr; void main(){ float l = log2(dot(max(texture(t, uv).rgb-pr, 0.)*ex, Y)+.0004); cor = vec4(l, l*l, 0., 1.); }`,
+  g2: CAB + `uniform sampler2D t; uniform float eps; void main(){ vec4 s = texture(t, uv); float v = max(0., s.y-s.x*s.x), a = v/(v+eps); cor = vec4(a, s.x*(1.-a), 0., 1.); }`,
+  // recorte da pessoa: a cor da foto, já sem ruído, e o recorte do modelo no alfa. Depois cada ponto da borda vai para o lado dos vizinhos de cor parecida
+  guia: CAB + FONTE + `uniform sampler2D k; uniform vec2 px; uniform vec4 reg; void main(){ vec3 s = vec3(0.); for(float y=0.; y<3.; y++) for(float x=0.; x<3.; x++) s += min(pega(uv+((vec2(x,y)+.5)/3.-.5)*px*1.4), vec3(1.)); cor = vec4(cod(s/9.), texture(k, reg.xy+mapa(uv)*reg.zw).r); }`,
+  apura: CAB + `uniform sampler2D t; uniform vec2 px; uniform float raio;
+void main(){ vec4 c = texture(t, uv); float s = 0., w = 0., a0 = 1., a1 = 0., z = .03+.07*dot(c.rgb, vec3(.33)); z = 1./(z*z);
+ for(int i=0;i<48;i++){ float a = float(i)*2.39996323, q = sqrt((float(i)+.5)/48.); vec4 g = texture(t, uv+vec2(cos(a),sin(a))*q*raio*px); vec3 d = g.rgb-c.rgb; float f = abs(g.a-.5)*2., k = exp(-dot(d,d)*z)*(f*f+.03)*(1.-.6*q); s += g.a*k; w += k; a0 = min(a0, g.a); a1 = max(a1, g.a); }
+ cor = vec4(c.rgb, a1-a0<.1 ? c.a : (s+c.a*.06)/(w+.06)); }`,
   // fundo desfocado: disco de amostras que ignora a pessoa
-  fundo: CAB + FONTE + `uniform sampler2D k, t; uniform vec2 asp; uniform float raio, pe, lod;
-float masc(vec2 p){ vec3 c = texture(t, p).rgb; vec4 g = texture(k, p); return clamp(g.x*log2(dot(c,Y)+.004)+g.y, 0., 1.); }
+  fundo: CAB + FONTE + `uniform sampler2D k; uniform vec2 asp; uniform float raio, pe, lod;
+float masc(vec2 p){ return smoothstep(.06, .94, texture(k, p).a); }
 void main(){ float r = raio; if(pe<.97) r *= mix(.12, 1., clamp(abs(pe-uv.y)/.32, 0., 1.)); vec3 s = vec3(0.); float w = 0.;
  for(float i=0.; i<56.; i++){ float a = i*2.39996323, q = sqrt((i+.5)/56.)*r; vec2 p = uv+vec2(cos(a),sin(a))*q*asp; vec2 pp = clamp(p, vec2(0.), vec2(1.)); vec3 c = textureLod(src, mapa(pp), lod).rgb; if(gama>0.) c = lin(c); float m = masc(pp); float e = (1.-smoothstep(.08,.6,m))*(1.+4.*smoothstep(.55,1.,max(c.r,max(c.g,c.b))))+.0008; s += c*e; w += e; }
  cor = vec4(s/w, 1.); }`,
-  final: CAB + FONTE + `uniform sampler2D gr, tA, tH, tN, tE, tG, tK, tD; uniform sampler3D lut;
+  final: CAB + FONTE + FINO + `uniform sampler2D gr, tA, tH, tN, tE, tG, tK, tD; uniform sampler3D lut;
 uniform vec3 ex, pr, graoU; uniform vec2 asp, desl; uniform float forca, sombras, realces, clareza, halo, nevoa, estrela, anam, vinheta, ca, plast, desfoca, comG, sat, contr, pele, vaz, vazL, luzes, seco;
 uniform vec4 janela;
 float r2(vec2 p){ vec2 d = (p-.5)/asp; return dot(d,d)/(.25/asp.x/asp.x+.25/asp.y/asp.y); }
 void main(){
  vec2 q = uv, qj = luzes>0. ? (uv-janela.xy)/janela.zw : uv; float r = r2(clamp(qj, 0., 1.)); vec3 c;
- if(ca>0.){ vec2 d = (q-.5)*r*ca; c = vec3(pega(q+d).r, pega(q).g, pega(q-d).b); } else c = pega(q);
+ if(ca>0.){ vec2 d = (q-.5)*r*ca; c = vec3(fino(q+d).r, fino(q).g, fino(q-d).b); } else c = fino(q);
+ if(afia>0.) c = realce(c, q);
  if(plast>0.){ float b = smoothstep(.28,1.,r)*plast; if(b>0.){ vec2 d = (q-.5)*b*.05, t = vec2(-d.y,d.x)*.7; vec3 s = c; for(float i=1.; i<=5.; i++){ float k = i/5.; s += pega(q-d*k)+pega(q+d*k*.6)+pega(q+t*k)+pega(q-t*k); } c = s/21.; } }
- if(desfoca>0.){ vec4 g = texture(tK, q); float m = smoothstep(.12, .82, clamp(g.x*log2(dot(c,Y)+.004)+g.y, 0., 1.)); c = mix(texture(tD, q).rgb, c, m); }
+ if(desfoca>0.)c = mix(texture(tD, q).rgb, c, smoothstep(.06, .94, texture(tK, q).a));
  c = max(c-pr, 0.)*ex;
  float l = log2(dot(c,Y)+.0004);
  if(comG>0.){ vec2 ab = texture(tG, q).xy; float base = ab.x*l+ab.y; float alvo = base+sombras*min(2.6, max(0., -2.3-base))*smoothstep(-11.2,-7.5,base)-realces*max(0., base+1.25); c *= exp2(alvo+(l-base)*(1.+clareza)-l); }
@@ -155,8 +165,10 @@ export class Revelador {
     const gl = this.gl; gl.bindTexture(gl.TEXTURE_2D, this.src); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, viva ? gl.NONE : gl.BROWSER_DEFAULT_WEBGL);
     if (viva) { if (this.sw === w && this.sh === h && this.viva) gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, img); else { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, img); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); } }
     else { gl.texImage2D(gl.TEXTURE_2D, 0, gl.SRGB8_ALPHA8, gl.RGBA, gl.UNSIGNED_BYTE, img); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); }
-    this.sw = w; this.sh = h; this.viva = viva; this.versao = (this.versao || 0) + 1; if (!viva) this.comMascara = false;
+    this.sw = w; this.sh = h; this.viva = viva; this.reg = null; this.versao = (this.versao || 0) + 1; if (!viva) this.comMascara = false;
   }
+  /** Matriz para o pedaço do original que está na placa. */
+  naRegiao(M) { const g = this.reg; return g ? mul([1 / g[2], 0, -g[0] / g[2], 0, 1 / g[3], -g[1] / g[3], 0, 0, 1], M) : M; }
   /** Máscara da pessoa no quadro inteiro da origem (0..1). */
   mascara(m) {
     const gl = this.gl; if (!m) { this.comMascara = false; return; } this.mk ||= this.textura(gl.LINEAR); gl.bindTexture(gl.TEXTURE_2D, this.mk);
@@ -172,19 +184,19 @@ export class Revelador {
   /** Desenha a foto na tela.
       op: {W, H, M, filme, forca, aj:{ev,wb,preto,sombras,realces,clareza,sat,contraste}, lente:{vinheta,ca,nevoa,estrela,anam,plastica}, fundo:{forca,pe}, grao, semente, vaza:{forca,lado}, janela, luzes} */
   desenhar(op) {
-    if (this.perdido) return; const gl = this.gl, { W, H, M = I3, filme: f, aj = {}, lente: le = {} } = op, tela = this.tela;
-    if (tela.width !== W || tela.height !== H) { tela.width = W; tela.height = H; }
+    if (this.perdido) return; const gl = this.gl, { W, H, filme: f, aj = {}, lente: le = {} } = op, M = this.naRegiao(op.M || I3), tela = this.tela;
+    if (tela.width !== W || tela.height !== H) { tela.width = W; tela.height = H; } if (!this.viva && (gl.drawingBufferWidth !== W || gl.drawingBufferHeight !== H)) throw new Error('a foto não coube na placa de vídeo');
     const J = op.janela, ar = J ? W * J.w / (H * J.h) : W / H, aq = W / H; // no visor, a foto é só a janela
     const e = 2 ** (aj.ev || 0), ex = (aj.wb || [1, 1, 1]).map(x => x * e * (aj.ganho || 1)), pr = [aj.preto || 0, aj.preto || 0, aj.preto || 0], gama = this.viva ? 1 : 0, base = { src: this.src, M, gama };
     const maior = this.viva ? 256 : 480, aw = aq > 1 ? maior : maior * aq, ah = aq > 1 ? maior / aq : maior, halo = (f.halo || 0) * (op.forca ?? 1) + (le.halo || 0);
-    const us = { ...base, gr: this.gr, lut: this.tabelaDe(f), ex, pr, asp: [ar > 1 ? 1 / ar : 1, ar > 1 ? 1 : ar], forca: op.forca ?? 1, sat: aj.sat ?? 1, contr: aj.contraste || 0, ca: le.ca || 0, plast: le.plastica || 0, vinheta: (le.vinheta || 0) + (f.vinheta || 0) * (op.forca ?? 1), janela: J ? [J.x, J.y, J.w, J.h] : null, luzes: J ? op.luzes ?? 1 : 0 };
+    const us = { ...base, gr: this.gr, lut: this.tabelaDe(f), ex, pr, asp: [ar > 1 ? 1 / ar : 1, ar > 1 ? 1 : ar], forca: op.forca ?? 1, sat: aj.sat ?? 1, contr: aj.contraste || 0, ca: le.ca || 0, plast: le.plastica || 0, vinheta: (le.vinheta || 0) + (f.vinheta || 0) * (op.forca ?? 1), janela: J ? [J.x, J.y, J.w, J.h] : null, luzes: J ? op.luzes ?? 1 : 0, pxs: this.viva ? null : [1 / W, 1 / H], afia: this.viva ? 0 : op.afia || 0 };
     if (this.fx) {
       const A = this.alvo('A', aw, ah), quer = JSON.stringify([this.versao, M, aw, ah, W, H]);
       if (this.viva || this.chave.A !== quer) { const k = Math.max(1, Math.min(4, Math.round(Math.hypot(M[0], M[1]) * (this.sw || 1) / aw / 2))); this.passa('mini', A, { ...base, px: [1 / A.w, 1 / A.h], taps: this.viva ? k : 2 }); this.chave.A = quer; this.chave.K = null; }
       us.tA = A.t;
       if (aj.sombras || aj.realces || aj.clareza) {
         const gw = A.w / 2, gh = A.h / 2, G = this.alvo('G', gw, gh), g = this.alvo('g', gw, gh), d = [1 / G.w, 1 / G.h];
-        this.passa('g1', G, { t: A.t, ex, pr, comM: 0 }); this.passa('caixa', g, { t: G.t, d: [d[0], 0] }); this.passa('caixa', G, { t: g.t, d: [0, d[1]] }); this.passa('g2', g, { t: G.t, eps: 0.35, comM: 0 }); this.passa('caixa', G, { t: g.t, d: [d[0], 0] }); this.passa('caixa', g, { t: G.t, d: [0, d[1]] });
+        this.passa('g1', G, { t: A.t, ex, pr }); this.passa('caixa', g, { t: G.t, d: [d[0], 0] }); this.passa('caixa', G, { t: g.t, d: [0, d[1]] }); this.passa('g2', g, { t: G.t, eps: 0.35 }); this.passa('caixa', G, { t: g.t, d: [d[0], 0] }); this.passa('caixa', g, { t: G.t, d: [0, d[1]] });
         Object.assign(us, { tG: g.t, comG: 1, sombras: aj.sombras || 0, realces: aj.realces || 0, clareza: aj.clareza || 0 });
       }
       if (halo > 0 || le.estrela) {
@@ -199,13 +211,12 @@ export class Revelador {
       }
       if (le.nevoa) { const N = this.alvo('N', A.w / 4, A.h / 4), n = this.alvo('n', A.w / 4, A.h / 4); this.passa('soma', N, { t: A.t, k: 1 }); this.desfoca(N, n, 3, 1); Object.assign(us, { tN: N.t, nevoa: le.nevoa }); }
       if (op.fundo?.forca && this.comMascara) {
-        const K = this.alvo('K', A.w / 2, A.h / 2), k = this.alvo('k', A.w / 2, A.h / 2), D = this.alvo('D', ar > 1 ? Math.min(1100, W) : Math.min(1100, H) * ar, ar > 1 ? Math.min(1100, W) / ar : Math.min(1100, H)), chK = this.chave.A + JSON.stringify(op.fundo);
+        const L = Math.min(1024, Math.max(W, H)), kw = aq > 1 ? L : L * aq, kh = aq > 1 ? L / aq : L, K = this.alvo('K', kw, kh), k = this.alvo('k', kw, kh), D = this.alvo('D', ar > 1 ? Math.min(1100, W) : Math.min(1100, H) * ar, ar > 1 ? Math.min(1100, W) / ar : Math.min(1100, H)), px = [1 / K.w, 1 / K.h], chK = this.chave.A + JSON.stringify(op.fundo);
         if (this.chave.K !== chK) {
-          const R = this.alvo('R', A.w / 2, A.h / 2), d = [1 / K.w, 1 / K.h]; this.passa('mini', R, { src: this.mk, M, gama: 0, px: d, taps: 1 });
-          this.passa('g1', K, { t: A.t, m: R.t, comM: 1 }); this.passa('caixa', k, { t: K.t, d: [d[0] * 0.75, 0] }); this.passa('caixa', K, { t: k.t, d: [0, d[1] * 0.75] }); this.passa('g2', k, { t: K.t, eps: 0.02, comM: 1 }); this.passa('caixa', K, { t: k.t, d: [d[0] * 0.5, 0] }); this.passa('caixa', k, { t: K.t, d: [0, d[1] * 0.5] });
-          const px = Math.max(M[0] ** 2 + M[3] ** 2, M[1] ** 2 + M[4] ** 2) ** 0.5 * Math.max(this.sw, this.sh) / Math.max(D.w, D.h); this.passa('fundo', D, { ...base, k: k.t, t: A.t, asp: us.asp, raio: 0.034 * op.fundo.forca, pe: op.fundo.pe ?? 1, lod: Math.max(0, Math.log2(px) + 1) }); this.chave.K = chK;
+          this.passa('guia', K, { ...base, k: this.mk, px, reg: this.reg }); this.passa('apura', k, { t: K.t, px, raio: L * 0.014 }); this.passa('apura', K, { t: k.t, px, raio: L * 0.007 });
+          const e = Math.max(M[0] ** 2 + M[3] ** 2, M[1] ** 2 + M[4] ** 2) ** 0.5 * Math.max(this.sw, this.sh) / Math.max(D.w, D.h); this.passa('fundo', D, { ...base, k: K.t, asp: us.asp, raio: 0.034 * op.fundo.forca, pe: op.fundo.pe ?? 1, lod: Math.max(0, Math.log2(e) + 1) }); this.chave.K = chK;
         }
-        Object.assign(us, { tK: k.t, tD: D.t, desfoca: 1 });
+        Object.assign(us, { tK: K.t, tD: D.t, desfoca: 1 });
       }
     }
     const g = (f.grao || 0) * (op.grao ?? 1) * (op.forca ?? 1), s = op.semente ?? 0.5;
@@ -217,7 +228,7 @@ export class Revelador {
   lerMini(M, w = 72, h = 96) {
     const gl = this.gl, t = this.textura(gl.LINEAR); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); const f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
     F.leitura ||= CAB + FONTE + `uniform vec2 px; void main(){ vec3 s = vec3(0.); for(float y=0.; y<4.; y++) for(float x=0.; x<4.; x++) s += pega(uv+((vec2(x,y)+.5)/4.-.5)*px); cor = vec4(cod(s/16.),1.); }`;
-    this.passa('leitura', { t, f, w, h }, { src: this.src, M, gama: this.viva ? 1 : 0, px: [1 / w, 1 / h] }); const d = new Uint8ClampedArray(w * h * 4); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, d); gl.deleteFramebuffer(f); gl.deleteTexture(t); return d;
+    this.passa('leitura', { t, f, w, h }, { src: this.src, M: this.naRegiao(M), gama: this.viva ? 1 : 0, px: [1 / w, 1 / h] }); const d = new Uint8ClampedArray(w * h * 4); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, d); gl.deleteFramebuffer(f); gl.deleteTexture(t); return d;
   }
   soltar() { this.gl.getExtension('WEBGL_lose_context')?.loseContext(); }
 }

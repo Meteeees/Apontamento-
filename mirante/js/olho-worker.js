@@ -58,6 +58,7 @@ function iniciar() {
       catch (e) { falhas.push(nome); console.warn('Mirante: modelo não carregou', nome, e); }
     }
     postMessage({ t: 'olho', falhas });
+    setTimeout(async () => { const u = IA + 'pessoa.tflite'; try { if (!await caches.match(u)) await baixar(u, () => {}); } catch { /* fica para a primeira foto com gente */ } }, 1500);
     if (falhas.length === MODELOS.length) { carregando = null; throw new Error('sem modelos'); }
   })();
 }
@@ -191,10 +192,10 @@ function escolher(bs, foco) {
 }
 
 let seg = null;
-/** Máscara da pessoa (0..1) para desfocar o fundo. */
+/** Máscara da pessoa (0..1) para desfocar o fundo. O modelo separa fundo, cabelo, pele, roupa e acessórios: pessoa é tudo o que não é fundo. */
 async function mascara(b) {
-  if (!seg) seg = await V.ImageSegmenter.createFromOptions(FS, { canvas: TELA, runningMode: 'IMAGE', baseOptions: { modelAssetBuffer: await baixar(IA + 'fundo.tflite', () => {}), delegate: 'CPU' }, outputConfidenceMasks: true, outputCategoryMask: false });
-  const r = seg.segment(b), m = r.confidenceMasks[r.confidenceMasks.length - 1], o = { w: m.width, h: m.height, a: new Float32Array(m.getAsFloat32Array()) }; r.close?.(); return o;
+  seg ||= baixar(IA + 'pessoa.tflite', () => {}).then(a => V.ImageSegmenter.createFromOptions(FS, { canvas: TELA, runningMode: 'IMAGE', baseOptions: { modelAssetBuffer: a, delegate: 'CPU' }, outputConfidenceMasks: true, outputCategoryMask: false })).catch(e => { seg = null; throw e; });
+  const r = (await seg).segment(b), m = r.confidenceMasks[0], a = new Float32Array(m.getAsFloat32Array()), o = { w: m.width, h: m.height, a }; for (let i = 0; i < a.length; i++) a[i] = 1 - a[i]; r.close?.(); return o;
 }
 
 self.onmessage = async e => {

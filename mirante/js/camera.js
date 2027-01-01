@@ -64,16 +64,16 @@ export class Camera {
   /** Quadro do vídeo agora, no tamanho cheio do vídeo ou reduzido. */
   quadro(w, h) { return createImageBitmap(this.v, w ? { resizeWidth: w, resizeHeight: h, resizeQuality: 'low' } : undefined); }
 
-  /** Foto em tamanho cheio. Devolve {blob, bitmap, origem}. Se o Chrome falhar, devolve o quadro do vídeo. */
-  async foto({ flash = false } = {}) {
+  /** Foto no maior tamanho que o celular oferece. teto: lado máximo em pixels (no escuro, pixels agrupados captam mais luz). Devolve {blob, bitmap, origem}. Se o Chrome falhar, devolve o quadro do vídeo. */
+  async foto({ flash = false, teto = Infinity } = {}) {
     const t0 = performance.now(), erros = [];
     if (this.ic && this.trilha?.readyState === 'live') {
       if (!this.pc) try { this.pc = await prazo(this.ic.getPhotoCapabilities(), 1500); } catch (e) { erros.push('cap: ' + e.message); }
-      const op = {}, W = this.pc?.imageWidth?.max, H = this.pc?.imageHeight?.max; if (W && H) { const k = Math.min(1, 4096 / Math.max(W, H)); op.imageWidth = Math.round(W * k); op.imageHeight = Math.round(H * k); }
+      const op = {}, W = this.pc?.imageWidth?.max, H = this.pc?.imageHeight?.max; if (W && H) { const k = Math.min(1, teto / Math.max(W, H)); op.imageWidth = Math.round(W * k); op.imageHeight = Math.round(H * k); }
       const luz = this.pc?.fillLightMode || []; if (flash && luz.includes('flash')) op.fillLightMode = 'flash'; else if (luz.includes('off')) op.fillLightMode = 'off';
       for (const o of [op, op.fillLightMode ? { fillLightMode: op.fillLightMode } : {}]) {
         try { const blob = await prazo(this.ic.takePhoto(o), 7000), bitmap = await createImageBitmap(blob); if (Math.max(bitmap.width, bitmap.height) < 600) throw new Error('foto pequena'); this.diario.foto = { w: bitmap.width, h: bitmap.height, kb: Math.round(blob.size / 1024), ms: Math.round(performance.now() - t0), pediu: o, erros }; return { blob, bitmap, origem: 'foto' }; }
-        catch (e) { erros.push(e.name + ': ' + e.message); if (this.trilha.readyState !== 'live') break; }
+        catch (e) { erros.push(e.name + ': ' + e.message); if (this.trilha?.readyState !== 'live') break; }
       }
     }
     const bitmap = await this.quadro(), blob = await paraJpeg(bitmap, 0.95); this.diario.foto = { w: bitmap.width, h: bitmap.height, video: true, ms: Math.round(performance.now() - t0), erros }; return { blob, bitmap, origem: 'video' };
@@ -86,7 +86,7 @@ export async function paraJpeg(b, q = 0.92, tipo = 'image/jpeg') {
 }
 
 const MW = 30, MH = 30;
-function cinza(img, rot, esp, corte) { const c = document.createElement('canvas'); c.width = MW; c.height = MH; const x = c.getContext('2d', { willReadFrequently: true }), w = img.width || img.videoWidth, h = img.height || img.videoHeight; x.imageSmoothingQuality = 'medium'; x.translate(MW / 2, MH / 2); if (esp) x.scale(-1, 1); x.rotate(rot * Math.PI / 2); const s = corte || { x: 0, y: 0, w: 1, h: 1 }; x.drawImage(img, s.x * w, s.y * h, s.w * w, s.h * h, -MW / 2, -MH / 2, MW, MH); const d = x.getImageData(0, 0, MW, MH).data, g = new Float32Array(MW * MH); for (let i = 0; i < g.length; i++) g[i] = 0.3 * d[i * 4] + 0.59 * d[i * 4 + 1] + 0.11 * d[i * 4 + 2]; return g; }
+function cinza(img, rot, esp, corte, mw = MW, mh = MH) { const c = document.createElement('canvas'); c.width = mw; c.height = mh; const x = c.getContext('2d', { willReadFrequently: true }), w = img.width || img.videoWidth, h = img.height || img.videoHeight; x.imageSmoothingQuality = 'medium'; x.translate(mw / 2, mh / 2); if (esp) x.scale(-1, 1); x.rotate(rot * Math.PI / 2); const s = corte || { x: 0, y: 0, w: 1, h: 1 }; const dw = rot % 2 ? mh : mw, dh = rot % 2 ? mw : mh; x.drawImage(img, s.x * w, s.y * h, s.w * w, s.h * h, -dw / 2, -dh / 2, dw, dh); const d = x.getImageData(0, 0, mw, mh).data, g = new Float32Array(mw * mh); for (let i = 0; i < g.length; i++) g[i] = 0.3 * d[i * 4] + 0.59 * d[i * 4 + 1] + 0.11 * d[i * 4 + 2]; return g; }
 const correl = (a, b) => { let ma = 0, mb = 0; for (let i = 0; i < a.length; i++) { ma += a[i]; mb += b[i]; } ma /= a.length; mb /= a.length; let ab = 0, aa = 0, bb = 0; for (let i = 0; i < a.length; i++) { const u = a[i] - ma, v = b[i] - mb; ab += u * v; aa += u * u; bb += v * v; } return { r: ab / Math.sqrt(aa * bb + 1e-6), ma, mb }; };
 /** Pedaço da imagem de proporção a que também aparece na de proporção b. As duas guardam o lado comprido do sensor; a mais estreita corta o curto. */
 export const comum = (a, b) => { const la = Math.min(a, 1 / a), lb = Math.min(b, 1 / b), k = la > lb + 0.005 ? lb / la : 1; return a <= 1 ? { x: 0.5 - k / 2, y: 0, w: k, h: 1 } : { x: 0, y: 0.5 - k / 2, w: 1, h: k }; };
@@ -95,4 +95,14 @@ export function conferir(foto, visor) {
   const vw = visor.width || visor.videoWidth, vh = visor.height || visor.videoHeight, pv = vw / vh, ps = foto.width / foto.height, emV = vh >= vw, B = cinza(visor, 0, false, comum(pv, ps)); let m = null;
   for (let rot = 0; rot < 4; rot++) { const em = (rot % 2 ? foto.width : foto.height) >= (rot % 2 ? foto.height : foto.width); for (const esp of [false, true]) { const c = correl(cinza(foto, rot, esp, comum(ps, pv)), B), p = c.r - (em !== emV ? 0.25 : 0) - (rot ? 0.05 : 0) - (esp ? 0.06 : 0); if (!m || p > m.p) m = { p, rot, espelho: esp, r: c.r, claridade: (c.ma + 1) / (c.mb + 1) }; } }
   if (m.r < 0.45) { const em = foto.height >= foto.width; return { rot: em === emV ? 0 : 1, espelho: false, r: m.r, claridade: m.claridade, duvida: true }; } return m;
+}
+/** Pedaço da foto, já na posição do vídeo, que o visor mostrava. Em alguns celulares a estabilização recorta o vídeo e a foto enxerga mais que o visor. Devolve {x, y, w, h, r, igual} ou null. */
+export function janela(foto, visor, conf) {
+  const vw = visor.width || visor.videoWidth, vh = visor.height || visor.videoHeight, pv = vw / vh, pf = conf.rot % 2 ? foto.height / foto.width : foto.width / foto.height, F = comum(pf, pv), V = comum(pv, pf); if (Math.min(V.w, V.h) < 0.995) return null;
+  const n = 56, W = pv < 1 ? Math.round(n * pv) : n, H = pv < 1 ? n : Math.round(n / pv), B = cinza(visor, 0, false, null, W, H), L = 80, aw = pf < 1 ? Math.round(L * pf) : L, ah = pf < 1 ? L : Math.round(L / pf), A = cinza(foto, conf.rot, conf.espelho, null, aw, ah), T = new Float32Array(W * H);
+  const nota = (s, dx, dy) => { const w = F.w * s, h = F.h * s, x0 = F.x + (F.w - w) / 2 + dx, y0 = F.y + (F.h - h) / 2 + dy; for (let y = 0; y < H; y++) { const v = Math.max(0, Math.min(ah - 1.001, (y0 + (y + 0.5) / H * h) * ah - 0.5)), b = Math.floor(v), q = v - b; for (let x = 0; x < W; x++) { const u = Math.max(0, Math.min(aw - 1.001, (x0 + (x + 0.5) / W * w) * aw - 0.5)), a = Math.floor(u), p = u - a, i = b * aw + a; T[y * W + x] = (A[i] * (1 - p) + A[i + 1] * p) * (1 - q) + (A[i + aw] * (1 - p) + A[i + aw + 1] * p) * q; } } return correl(T, B).r; };
+  const r0 = nota(1, 0, 0); let m = { r: r0, s: 1, dx: 0, dy: 0 }; const tenta = (s, dx, dy) => { const r = nota(s, dx, dy); if (r > m.r) m = { r, s, dx, dy }; };
+  for (let s = 1.03; s > 0.7; s -= 0.03) for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) tenta(s, i * 0.025, j * 0.025);
+  for (const p of [0.012, 0.005]) { const c = m; for (let k = -1; k <= 1; k++) for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) tenta(c.s + k * p, c.dx + i * p, c.dy + j * p); }
+  if (m.r < r0 + 0.003 || m.r < 0.6) m = { r: r0, s: 1, dx: 0, dy: 0 }; const w = F.w * m.s, h = F.h * m.s; return { x: F.x + (F.w - w) / 2 + m.dx, y: F.y + (F.h - h) / 2 + m.dy, w, h, r: m.r, igual: m.s === 1 && !m.dx && !m.dy };
 }

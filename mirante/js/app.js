@@ -5,7 +5,9 @@ import { Camera } from './camera.js';
 import { Sensores } from './sensores.js';
 import { Olho } from './olho.js';
 import { Visor } from './visor.js';
-import { fotografar, acabar, juntar } from './captura.js';
+import { fotografar, acabar, juntar, limparSe } from './captura.js';
+import { estadoPasta, fotosNovas, foiLa } from './pasta.js';
+import { abrirCinquenta } from './tela-cinquenta.js';
 import { CORPOS, CORPO, LENTES, LENTE, desenhoCorpo, desenhoLente, desenhoFilme } from './objetos.js';
 import { FILMES, FILME } from './filmes.js';
 import { DICAS, miudo } from './fotografo.js';
@@ -42,7 +44,7 @@ function capa(...f) { const c = $('#capa'); c.hidden = !f.length; c.replaceChild
 function apresentar() {
   const i = (n, t) => el('li', {}, el('span', { html: ic(n) }), el('span', {}, t));
   capa(el('h1', {}, 'Mirante'), el('ul', {}, i('angulo', 'Mostra onde ficar, a que altura e para onde virar.'), i('sol', 'Percebe a cena e a luz e escolhe lente, filme e jeito de captar.'), i('pessoa', 'As fotos ficam só no seu celular.')),
-    el('button.principal', { onclick: () => { gravar({ visto: true }); ligar(); } }, 'Ligar a câmera'), el('small', {}, 'Na primeira vez ele baixa 35 MB para reconhecer as cenas. Depois funciona sem internet.'));
+    el('button.principal', { onclick: () => { gravar({ visto: true }); ligar(); } }, 'Ligar a câmera'), el('small', {}, 'Na primeira vez ele baixa 52 MB para reconhecer as cenas. Depois funciona sem internet.'));
 }
 const ERROS = {
   NotAllowedError: ['A câmera está bloqueada', 'Abra as informações do app ou o cadeado ao lado do endereço, toque em Permissões e libere a câmera. Depois toque em Tentar de novo.'],
@@ -75,7 +77,11 @@ let tFechar = 0;
 /** Outra tela por cima: o visor para na hora; a câmera desliga se demorar. */
 function pausar() { visor?.parar(); clearTimeout(tFechar); tFechar = setTimeout(() => { if (visor && !visor.vivo) { pausada = 'tela'; cam.fechar(); } }, 40000); trava?.release?.().catch(() => {}); trava = null; }
 function retomar() { clearTimeout(tFechar); if (abertas() && $('.tela')) return; atualizarRolo(); if (!visor) return; if (cam.aberta) { visor.zerar(true); visor.comecar(); acordado(); } else if (!$('#capa').hidden && !pausada) return; else ligar(cam.uw); }
-document.addEventListener('visibilitychange', () => { if (document.hidden) { if (cam.aberta) { visor?.parar(); cam.fechar(); pausada = 'fora'; cancelarConta(); } } else if (pausada && !$('.tela')) ligar(cam.uw); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { if (cam.aberta) { visor?.parar(); cam.fechar(); pausada = 'fora'; cancelarConta(); } } else voltou(); });
+/** De volta ao Mirante: se a pessoa foi fotografar na câmera do celular, busca as fotos antes de ligar o visor. */
+async function voltou() {
+  const la = foiLa(); if (la && !$('.tela') && await daCamera()) return; if (pausada && !$('.tela')) ligar(cam.uw); if (!la) daCamera();
+}
 async function trocar() { if (ocupado) return; frontal = !frontal; cancelarConta(); await ligar(!frontal && pref.lente === '13'); }
 
 // ---------- o que o olho viu ----------
@@ -114,8 +120,8 @@ function desenharPecas() {
 function mudou() { ultPeca = ultTexto = ''; if (visor) { visor.refazer(); visor.zerar(true); etiquetas(); } desenharPecas(); }
 const opcao = (des, nome, extra, frase, on, f) => el('button.opcao', { 'aria-pressed': String(on), onclick: f }, el('span.des', { html: des }), el('span', {}, el('b', {}, nome, extra ? el('span', {}, ' ' + extra) : ''), el('small', {}, frase)));
 function abrirCorpos() {
-  folha('Câmera', [el('div.opcoes', {}, CORPOS.map(c => opcao(desenhoCorpo(c.id), c.nome, c.rotulo, c.frase, pref.corpo === c.id, async () => { await voltar(); meia = null; gravar({ corpo: c.id }); mudou(); if (c.modo === 'dupla') { critica = 0; dizer('quadro', 'Duas fotos lado a lado', 'Dispare a primeira.'); } }))),
-    el('h3', {}, 'Fora do Mirante'), el('div.opcoes', {}, el('button.opcao', { onclick: async () => { await voltar(); samsung(); } }, el('span.des', { html: ic('camera', 44) }), el('span', {}, el('b', {}, 'Câmera da Samsung'), el('small', {}, 'Usa o HDR e o modo noite do celular. Depois o Mirante enquadra e revela.'))))], { alta: true });
+  folha('Câmera', [el('div.opcoes', {}, el('button.opcao', { onclick: async () => { await voltar(); abrirCinquenta(app); } }, el('span.des', { html: ic('camera', 44) }), el('span', {}, el('b', {}, 'Foto de 50 MP'), el('small', {}, 'Você fotografa na câmera da Samsung e o Mirante revela aqui.')))),
+    el('h3', {}, 'Câmeras do Mirante'), el('div.opcoes', {}, CORPOS.map(c => opcao(desenhoCorpo(c.id), c.nome, c.rotulo, c.frase, pref.corpo === c.id, async () => { await voltar(); meia = null; gravar({ corpo: c.id }); mudou(); if (c.modo === 'dupla') { critica = 0; dizer('quadro', 'Duas fotos lado a lado', 'Dispare a primeira.'); } })))], { alta: true });
 }
 async function usarLente(id) { const u = LENTE[id]?.uw, era = cam.uw; if (visor) visor.zoom = null; gravar({ lente: id }); if (!!u !== !!era && !frontal && cam.aberta) await ligar(!!u); mudou(); }
 function abrirLentes() { folha('Lente', el('div.opcoes', {}, LENTES.filter(l => !l.uw || (cam.temUw && !frontal)).map(l => opcao(desenhoLente(l), l.nome, l.id === 'auto' && visor ? `agora ${visor.mm} mm` : '', l.frase, pref.lente === l.id, async () => { await voltar(); usarLente(l.id); }))), { alta: true }); }
@@ -155,7 +161,7 @@ export async function disparar({ direto = false } = {}) {
   visor.mudo = true; if (rec.modo === 'pilha') { dizer('firme', 'Segure firme', 'Somando cliques para captar mais luz.'); visor.congelado = true; } else if (rec.modo === 'quatro') dizer('espera', 'Quatro cliques seguidos', 'Mexa-se entre eles.');
   let luz; if (luzTela) { luz = el('div', { style: 'position:fixed;inset:0;z-index:80;background:#fff6e6' }); document.body.append(luz); await new Promise(o => setTimeout(o, 420)); }
   try {
-    const r = await fotografar({ cam, sens, rec, visao: v, olho, pref, q, flash: flash && !frontal, passo, aoCaptar: () => { if (pref.som) clique(); vibra(24); caixa.classList.remove('pisca'); void caixa.offsetWidth; caixa.classList.add('pisca'); } });
+    const r = await fotografar({ cam, sens, rec, visao: v, olho, pref, q, flash: flash && !frontal, passo, aoCaptar: () => { if (rec.modo === 'pilha') dizer('espera', 'Pronto, pode soltar', 'Juntando a foto cheia com os quadros.'); if (pref.som) clique(); vibra(24); caixa.classList.remove('pisca'); void caixa.offsetWidth; caixa.classList.add('pisca'); } });
     Object.assign(r.f, { razao: visor.razao, evCapta: +(cam.evAgora || 0).toFixed(1) }); const op = { escMin: zoom || rec.esc[0], escMax: zoom || rec.esc[1], fixo: !pref.enquadra || !!zoom, sol: visor.solAgora };
     if (corpo.modo === 'dupla') return await dupla(r, corpo); return { f: r.f, fim: revelar(r, op) };
   } catch (e) { console.error('Mirante, disparo:', e); critica = performance.now() + 4000; dizer('info', 'A foto não saiu', 'Tente de novo. Se repetir, feche e abra o app.'); return null; }
@@ -170,7 +176,8 @@ function revelar({ f, blob, bitmap }, op) {
   revelando++; $('#b-rolo').classList.add('revelando');
   const p = filaRev.then(async () => {
     try {
-      await guardar(f, blob); await acabar(f, bitmap, olho.modelos.size ? olho : null, { pref, op }); bitmap.close(); f.mini = await miniatura(f); await guardar(f); atualizarRolo(f); contarNota(f); if (pref.salva) salvarFotos([f], { quieto: true });
+      await guardar(f, blob); try { const l = await limparSe(f, bitmap); if (l) { bitmap.close(); bitmap = l.bitmap; await guardar(f, l.blob); } } catch (e) { console.warn('Mirante, limpeza:', e); f.capta = { ...f.capta, falha: e.message }; }
+      await acabar(f, bitmap, olho.modelos.size ? olho : null, { pref, op }); bitmap.close(); f.mini = await miniatura(f); await guardar(f); atualizarRolo(f); contarNota(f); if (pref.salva) salvarFotos([f], { quieto: true });
     } catch (e) { console.error('Mirante, revelação:', e); aviso(e?.name === 'QuotaExceededError' ? 'O celular está sem espaço. Apague fotos do rolo ou de outros apps.' : 'A revelação falhou, mas a foto está no rolo.'); atualizarRolo(); }
     finally { if (!--revelando) $('#b-rolo').classList.remove('revelando'); } return f;
   }); filaRev = p.catch(() => {}); return p;
@@ -185,12 +192,25 @@ async function atualizarRolo(f) {
 }
 async function verRolo() { await Promise.race([filaRev, new Promise(o => setTimeout(o, 50))]); pausar(); abrirRolo(app); }
 function verFoto(f) { pausar(); abrirFoto(app, f); }
-export function escolherArquivo({ capture } = {}) { const i = el('input', { type: 'file', accept: 'image/*', multiple: !capture, style: 'display:none' }); if (capture) i.setAttribute('capture', 'environment'); i.onchange = () => { const l = [...i.files]; i.remove(); if (l.length) importar(l); }; document.body.append(i); i.click(); }
-app.escolherArquivo = escolherArquivo;
+export function escolherArquivo({ capture, cheia } = {}) { const i = el('input', { type: 'file', accept: 'image/*', multiple: !capture, style: 'display:none' }); if (capture) i.setAttribute('capture', 'environment'); i.onchange = () => { const l = [...i.files]; i.remove(); if (l.length) importar(l, { cheia: cheia || !!capture }); }; document.body.append(i); i.click(); }
+app.escolherArquivo = escolherArquivo; app.samsung = samsung; app.daCamera = daCamera;
 function samsung() { visor?.parar(); cam.fechar(); pausada = 'samsung'; escolherArquivo({ capture: true }); }
-/** Fotos de fora: guarda, entende a cena e revela como se fosse do app. */
-export async function importar(arqs) {
-  carregarOlho(); let ult = null, n = 0; const t = Date.now();
+let buscando = false;
+/** Traz da pasta da câmera as fotos novas. Sozinho só quando a pessoa foi lá a partir daqui; fora disso, pergunta uma vez. Devolve true se começou a revelar. */
+async function daCamera({ toque = false, avisa = false } = {}) {
+  if (buscando) return false; buscando = true; let r = null;
+  try {
+    const e = await estadoPasta(); if (e === 'sem' || e === 'denied' && !toque) return false; const vai = toque || foiLa();
+    if (e !== 'granted' && !toque) { if (vai) aviso('Trazer as fotos da câmera?', { acao: ['Trazer', () => daCamera({ toque: true, avisa: true })], ms: 15000 }); return false; }
+    r = await fotosNovas({ toque }); if (!r?.arqs.length) { if (avisa) aviso(r ? 'Nenhuma foto nova na câmera' : 'Sem permissão para ler a pasta'); return false; }
+    if (!vai) { if (r.ultima !== pref.vista) { gravar({ vista: r.ultima }); const n = r.arqs.length; aviso(n > 1 ? `${n} fotos novas na câmera` : 'Uma foto nova na câmera', { acao: ['Trazer', () => daCamera({ toque: true, avisa: true })] }); } return false; }
+    gravar({ ultima: r.ultima, fora: 0 });
+  } catch (e) { console.warn('Mirante, pasta da câmera:', e); return false; } finally { buscando = false; }
+  if ($('.folha-fundo')) await voltar(); if (!$('.tela')) { visor?.parar(); cam.fechar(); pausada = 'tela'; capa(el('p', {}, r.arqs.length > 1 ? 'Abrindo as fotos' : 'Abrindo a foto')); } importar(r.arqs, { cheia: true }); return true;
+}
+/** Fotos de fora: guarda, entende a cena e revela como se fosse do app. cheia: veio para ser a de 50 MP. */
+export async function importar(arqs, { cheia = false } = {}) {
+  carregarOlho(); let ult = null, n = 0, falhou = false; const t = Date.now();
   for (const [i, a] of arqs.slice(0, 20).entries()) {
     if (arqs.length > 1 || !olho.modelos.size) aviso(arqs.length > 1 ? `Revelando ${i + 1} de ${Math.min(arqs.length, 20)}` : 'Revelando', { ms: 60000 });
     try {
@@ -198,9 +218,9 @@ export async function importar(arqs) {
       const f = { id: t + i, quando: a.lastModified || t, ow: bitmap.width, oh: bitmap.height, rot: 0, espelho: false, tanV: deit ? 0.641 * k : 0.641, tanH: deit ? 0.641 : 0.641 * k, giro: 0, queda: 0, corpo: corpo.id, razao: deit && corpo.razao < 1 ? 1 / corpo.razao : corpo.razao, lente: LENTE[pref.lente]?.uw ? 'auto' : pref.lente, escala: 1, forca: 1, filme: 'caju', filmes: [], fx: {}, fundo: 0, base: {}, data: !!corpo.data, vaza: corpo.vaza ? +(corpo.vaza * (0.4 + 0.6 * Math.random())).toFixed(2) : 0, semente: Math.random(), modo: 'importada', origem: 'galeria', n: 1, capta: {}, sens: null, q: { x: 0, y: 0, w: 1, h: 1 } };
       await guardar(f, a); await Promise.race([olho.modelos.size >= 4 ? null : new Promise(o => { const j = setInterval(() => { if (olho.pronto || olho.erro) { clearInterval(j); o(); } }, 200); }), new Promise(o => setTimeout(o, 45000))]);
       await acabar(f, bitmap, olho.modelos.size ? olho : null, { pref: { ...pref, corpo: corpo.id }, importada: true }); bitmap.close(); f.mini = await miniatura(f); await guardar(f); ult = f; n++;
-    } catch (e) { console.warn('Mirante, importar:', e); aviso(`Não consegui abrir ${a.name || 'a foto'}. Use JPEG, PNG ou WebP.`); }
+    } catch (e) { console.warn('Mirante, importar:', e); const heic = /hei[cf]/i.test(a.type + a.name); aviso(heic ? 'Esta foto está em HEIC, que o Chrome não abre. Na câmera da Samsung, desligue as fotos de alta eficiência.' : `Não consegui abrir ${a.name || 'a foto'}. Use JPEG, PNG ou WebP.`, { ms: 7000 }); falhou = true; }
   }
-  $('#aviso').hidden = true; atualizarRolo(ult); if (ult) { if (n > 1) aviso(`${n} fotos reveladas`); if (!$('.tela') || n === 1) verFoto(ult); document.dispatchEvent(new CustomEvent('rolo')); } else if (pausada === 'samsung') ligar();
+  if (!falhou) $('#aviso').hidden = true; atualizarRolo(ult); const mp = ult ? Math.round(ult.ow * ult.oh / 1e6) : 0; if (ult) { if (n > 1) aviso(`${n} fotos reveladas`); else if (mp >= 40) aviso(`Foto de ${mp} MP, revelada inteira`); else if (cheia && ult.cena?.luz?.tipo !== 'noite') aviso(`Chegou com ${mp} MP. Para 50, toque em 12M na câmera da Samsung.`, { ms: 6000 }); if (!$('.tela') || n === 1) verFoto(ult); document.dispatchEvent(new CustomEvent('rolo')); } else if (pausada === 'samsung' || pausada === 'tela' && !$('.tela')) ligar();
 }
 
 // ---------- tela virada (só acontece no navegador, fora do app instalado) ----------
@@ -215,5 +235,6 @@ if ('serviceWorker' in navigator && !new URLSearchParams(location.search).has('s
 (async () => {
   let pode = 'prompt'; try { pode = (await navigator.permissions.query({ name: 'camera' })).state; } catch { /* sem consulta: pergunta */ }
   if (new URLSearchParams(location.search).has('recebida')) { history.replaceState(null, '', './'); try { const l = await coisa('recebidas'); await coisa('recebidas', null); if (l?.length) { capa(el('p', {}, 'Abrindo a foto')); pausada = 'tela'; await importar(l); if ($('.tela')) return; } } catch (e) { console.warn('Mirante, recebida:', e); } }
+  if (foiLa() && await estadoPasta() !== 'sem' && !await daCamera()) { capa(el('h2', {}, 'Trazer as fotos da câmera?'), el('p', {}, 'O celular fechou o Mirante enquanto você fotografava.'), el('button.principal', { onclick: () => daCamera({ toque: true, avisa: true }) }, 'Trazer'), el('button.botao', { onclick: () => { gravar({ fora: 0 }); ligar(); } }, 'Ligar a câmera')); return; } if (pausada === 'tela') return;
   if (pref.visto && pode === 'granted') ligar(); else apresentar();
 })();

@@ -6,7 +6,8 @@ import { PARTES, NOME_PARTE, miudo } from './fotografo.js';
 import { tamanho } from './enquadre.js';
 import { guardar, apagar, coisa, original } from './banco.js';
 import { revelar, provas, arquivo, nomeArquivo, miniatura, emPe, assentar } from './laboratorio.js';
-import { emPe as desenharEmPe } from './captura.js';
+import { emPe as desenharEmPe, acabar } from './captura.js';
+import { pref } from './pref.js';
 import { fatiar, tamanhoFinal } from './moldura.js';
 import { paraJpeg } from './camera.js';
 
@@ -43,8 +44,14 @@ export function abrirFoto(app, f, { depois } = {}) {
   }
   function ajustes() {
     const m = f.man, r = (n, k, op = {}) => regua(n, { valor: Math.round((m[k] || 0) * 100), ...op }, v => { m[k] = v / 100; muda(); }); painel.append(r('Luz', 'luz'), r('Contraste', 'contraste'), r('Cor', 'cor'), r('Calor', 'calor'), r('Tom, do verde ao rosa', 'tom'), r('Sombras', 'sombras'), r('Detalhe', 'clareza'), r('Névoa', 'nevoa', { min: 0 }),
-      regua('Grão', { min: 0, max: 200, valor: Math.round((f.graoX ?? 1) * 100), zero: 100, texto: v => v + '%' }, v => { f.graoX = v / 100; muda(); }), f.masc ? regua('Fundo desfocado', { min: 0, max: 100, valor: Math.round((f.fundo || 0) * 100), zero: Math.round((f.quanto || 0) * 100) }, v => { f.fundo = v / 100; muda(); }) : '', regua('Luz vazada', { min: 0, max: 100, valor: Math.round((f.vaza || 0) * 100) }, v => { f.vaza = v / 100; muda(); }),
-      el('button.botao.cheio', { style: 'margin-top:10px', onclick: () => { f.man = {}; f.graoX = 1; f.fundo = f.masc && f.quanto ? f.quanto : 0; muda(); mudarAba('ajustes'); } }, 'Voltar ao automático'));
+      regua('Grão', { min: 0, max: 200, valor: Math.round((f.graoX ?? 1) * 100), zero: Math.round((f.graoA ?? 1) * 100), texto: v => v + '%' }, v => { f.graoX = v / 100; muda(); }), f.masc ? regua('Fundo desfocado', { min: 0, max: 100, valor: Math.round((f.fundo || 0) * 100), zero: Math.round((f.quanto || 0) * 100) }, v => { f.fundo = v / 100; muda(); }) : '', regua('Luz vazada', { min: 0, max: 100, valor: Math.round((f.vaza || 0) * 100) }, v => { f.vaza = v / 100; muda(); }),
+      el('button.botao.cheio', { style: 'margin-top:10px', onclick: e => trabalhar(e.currentTarget, automatico) }, 'Voltar ao automático'));
+  }
+  /** Foto de uma versão antiga do app é analisada de novo, com o recorte da pessoa e o grão de hoje. O original continua o mesmo. */
+  async function automatico() {
+    f.man = {}; const antiga = f.graoA == null || f.masc && f.corte == null, o = antiga && !f.pronta && app.olho.modelos.size ? await original(f.id) : null;
+    if (o) { const b = await createImageBitmap(o), masc = f.masc; f.masc = null; try { await acabar(f, b, app.olho, { pref: { ...pref, corpo: f.corpo }, op: { fixo: true } }); } finally { b.close(); if (!f.masc && f.corte == null) f.masc = masc; } } // sem o modelo (falta internet), fica o recorte que havia
+    f.graoX = f.graoA ?? 1; f.fundo = f.masc && f.quanto ? f.quanto : 0; muda(); if (vivo) mudarAba('ajustes');
   }
   function quadro() {
     if (f.pronta) { painel.append(el('p.apoio', {}, 'Esta é uma montagem de várias fotos: o quadro dela não muda.'), chave('Data no canto', '', f.data, v => { f.data = v; muda(); })); return; }
@@ -52,8 +59,8 @@ export function abrirFoto(app, f, { depois } = {}) {
     const g = escolha('Formato', CORPOS.filter(c => !c.modo || c.modo === 'pano').map(c => [c.id, `${c.nome} ${c.rotulo}`]), f.corpo, id => { const c = CORPO[id]; f.corpo = id; f.data = !!c.data; f.vaza = c.vaza || 0; recortar(f.razao > 1 && c.razao < 1 ? 1 / c.razao : c.razao); }); g.classList.add('rola'); painel.append(g, regua('Endireitar', { min: -100, max: 100, valor: Math.round(-(f.giro || 0) * 10), texto: v => (v / 10).toFixed(1).replace('.', ',') + '°' }, v => { f.giro = -v / 10; assentar(f, livre()); muda(); }), regua('Paredes em pé', { min: -150, max: 150, valor: Math.round((f.queda || 0) * 10), texto: v => (v / 10).toFixed(1).replace('.', ',') + '°' }, v => { f.queda = v / 10; assentar(f, livre()); muda(); }), chave('Data no canto', '', f.data, v => { f.data = v; muda(); })); setTimeout(() => $('[aria-pressed="true"]', g)?.scrollIntoView({ block: 'nearest', inline: 'center' }));
   }
   function nota() {
-    const c = f.critica, p = f.partes, L = LENTE[f.lente], hora = new Date(f.quando).toLocaleString('pt-BR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }), e = emPe(f), mm = Math.round((f.uw ? 13 : 27) * (f.escala || 1)), como = { pilha: `${f.n} cliques somados`, video: 'melhor quadro da sequência', galeria: 'vinda da galeria' }[f.origem];
-    painel.append(f.nota == null ? el('p.apoio', {}, 'Sem leitura: esta foto foi revelada antes de o reconhecimento carregar, ou é uma montagem.') : el('div', {}, el('h3', {}, `Nota ${f.nota}${f.cena ? ', ' + f.cena.nome.toLowerCase() : ''}`), c?.bom ? el('p', {}, c.bom + '.') : '', c?.dica ? el('p', {}, el('b', {}, 'Na próxima: '), miudo(c.dica) + '. ', el('span.apoio', {}, c.porque || '')) : '', p ? el('ul.partes', {}, PARTES.filter(k => p[k] != null).map(k => el('li', {}, el('span', {}, NOME_PARTE[k]), el('i', { style: `--v:${Math.round(p[k] * 100)}%` }), el('span', {}, String(Math.round(p[k] * 100)))))) : ''), el('p.apoio', { style: 'margin-top:12px' }, [hora, f.origem === 'galeria' ? '' : `${mm} mm${L && L.id !== 'auto' && !/^\d+$/.test(L.id) ? ', ' + L.nome : ''}`, como, `${Math.round(f.q.w * e.w)} × ${Math.round(f.q.h * e.h)} pixels`].filter(Boolean).join(' · ')));
+    const c = f.critica, p = f.partes, L = LENTE[f.lente], hora = new Date(f.quando).toLocaleString('pt-BR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }), e = emPe(f), mm = Math.round((f.uw ? 13 : 27) * (f.escala || 1)), mp = f.ow * f.oh / 1e6, como = { soma: f.n > 1 ? `foto cheia com ${f.n - 1} quadros somados` : '', pilha: `${f.n} cliques somados`, video: 'melhor quadro da sequência', galeria: 'vinda da galeria' }[f.origem];
+    painel.append(f.nota == null ? el('p.apoio', {}, 'Sem leitura: esta foto foi revelada antes de o reconhecimento carregar, ou é uma montagem.') : el('div', {}, el('h3', {}, `Nota ${f.nota}${f.cena ? ', ' + f.cena.nome.toLowerCase() : ''}`), c?.bom ? el('p', {}, c.bom + '.') : '', c?.dica ? el('p', {}, el('b', {}, 'Na próxima: '), miudo(c.dica) + '. ', el('span.apoio', {}, c.porque || '')) : '', p ? el('ul.partes', {}, PARTES.filter(k => p[k] != null).map(k => el('li', {}, el('span', {}, NOME_PARTE[k]), el('i', { style: `--v:${Math.round(p[k] * 100)}%` }), el('span', {}, String(Math.round(p[k] * 100)))))) : ''), el('p.apoio', { style: 'margin-top:12px' }, [hora, f.origem === 'galeria' ? '' : `${mm} mm${L && L.id !== 'auto' && !/^\d+$/.test(L.id) ? ', ' + L.nome : ''}`, como, `${Math.round(f.q.w * e.w)} × ${Math.round(f.q.h * e.h)} pixels`, mp > 5 ? `original de ${Math.round(mp)} MP` : ''].filter(Boolean).join(' · ')));
   }
 
   // ---------- recorte ----------
