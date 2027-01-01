@@ -65,7 +65,7 @@ export function longaPara(t, L, cap, gente, ev = 0) {
 async function assentar(cam, chegou, limite) { const t0 = performance.now(); let L = 0, a = 0; while (performance.now() - t0 < limite) { await proximoQuadro(cam.v); L = claridade(cam.v); if (chegou(L) && Math.abs(L / a - 1) < 0.08) return L; a = L; } return 0; }
 /** Põe a exposição longa. Devolve {ms, iso, de, para}, ou null se ela não serve aqui: aí o automático já voltou. */
 async function alongar(cam, visor, gente) {
-  const L0 = claridade(visor), m = cam.podeManual && !(cam.folga && performance.now() - cam.folga < 9e4) ? longaPara(await cam.tempoAgora(), L0, cam.cap, gente, cam.evAgora || 0) : null; if (!m) return null;
+  const L0 = claridade(visor), m = L0 <= 0.05 && cam.podeManual && !(cam.folga && performance.now() - cam.folga < 9e4) ? longaPara(await cam.tempoAgora() || await cam.ritmo(), L0, cam.cap, gente, cam.evAgora || 0) : null; if (!m) return null;
   const L = await cam.manual(m.ms, m.iso) ? await assentar(cam, x => x > L0 * 1.25, 1900) : 0; if (L && L < 0.15) return { ...m, de: +L0.toFixed(4), para: +L.toFixed(4) };
   if (L) cam.folga = performance.now(); else cam.recusas = (cam.recusas || 0) + 1; // clareou demais: o automático tinha folga e escolheu o escuro para não estourar as luzes
   await cam.automatica(); await assentar(cam, x => Math.abs(x / L0 - 1) < 0.3, 1000); return null;
@@ -76,6 +76,7 @@ export async function somada({ cam, olho, visao, passo, aoCaptar, aoEscuro }, vi
   try {
     if (luz !== 'contraluz') try { longa = await alongar(cam, visor, gente); } catch (e) { console.warn('Mirante, exposição longa:', e); nota.falha = e.message; } if (longa) { nota.longa = longa; aoEscuro?.(); }
     try { p = await empilhar(cam, k => passo?.(k * 0.7), longa ? (gente ? 6 : 8) : gente ? 8 : 12, longa ? 1300 : gente ? 1100 : 1900); } catch (e) { console.warn('Mirante, pilha:', e); } nota.pilha = p ? p.n : 0; nota.msPilha = Math.round(performance.now() - t0);
+    if (longa) await cam.manual(longa.ms, longa.iso); // de novo: um quadro atrasado do automático pode ter trocado o tempo que o Chrome guarda para a foto
     try { r = await cam.foto({ teto: 4200 }); } catch (e) { console.warn('Mirante, foto da noite:', e); } nota.exif = r?.exif;
   } finally { if (longa) await cam.automatica(); }
   passo?.(1); aoCaptar?.(); nota.msFoto = Math.round(performance.now() - t0) - nota.msPilha;

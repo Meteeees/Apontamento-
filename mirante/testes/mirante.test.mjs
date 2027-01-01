@@ -161,7 +161,7 @@ test('foto: lê o tempo e o ISO que a câmera gravou', async () => {
 
 test('sem internet: o service worker guarda todos os arquivos que o app usa', () => {
   const sw = le('sw.js'), lista = [...sw.match(/const ARQUIVOS = \[([\s\S]*?)\];/)[1].matchAll(/'([^']+)'/g)].map(m => m[1]); for (const f of lista) if (f !== './') assert.ok(fs.existsSync(path.join(RAIZ, f)), `falta ${f}`);
-  for (const d of ['js', 'css', 'icones']) for (const f of fs.readdirSync(path.join(RAIZ, d))) assert.ok(lista.includes(`${d}/${f}`), `${d}/${f} fora da lista`); assert.match(sw, /const VERSAO = 'mr-\d{4}-\d\d-\d\d[a-z]'/); assert.ok(!/caches\.keys\(\)[^;]*delete/.test(sw.replace(/startsWith\('mr-'\)/, '')) || sw.includes("startsWith('mr-')"), 'só apaga os próprios caches');
+  for (const d of ['js', 'css', 'icones']) for (const f of fs.readdirSync(path.join(RAIZ, d))) assert.ok(lista.includes(`${d}/${f}`), `${d}/${f} fora da lista`); assert.match(sw, /const VERSAO = 'mr-\d{4}-\d\d-\d\d[a-z]'/); assert.ok(sw.includes(`'mr-${le('js/tela-ajustes.js').match(/const VERSAO = '([^']+)'/)[1]}'`), 'a versão dos Ajustes é outra'); assert.ok(!/caches\.keys\(\)[^;]*delete/.test(sw.replace(/startsWith\('mr-'\)/, '')) || sw.includes("startsWith('mr-')"), 'só apaga os próprios caches');
   const m = JSON.parse(le('manifest.webmanifest')); assert.equal(m.id, undefined); for (const i of m.icons) assert.ok(fs.existsSync(path.join(RAIZ, i.src)), i.src); assert.equal(m.display, 'standalone');
 });
 test('privacidade: nenhum endereço de fora no código, e o olho só busca do próprio site', () => {
