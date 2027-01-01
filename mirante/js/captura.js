@@ -54,12 +54,32 @@ const deTela = async t => { const [bitmap, blob] = await Promise.all([createImag
 const deLimpa = async L => { const t = await deTela(L.tela), ok = bate(t.bitmap, L.mapa); delete L.tela; delete L.mapa; if (!ok) { t.bitmap.close(); throw new Error('a placa devolveu outra imagem'); } return t; };
 /** Quanto clarear: a noite continua noite, o contraluz abre a sombra. */
 const ganhoDe = (luz, c) => luz === 'contraluz' ? lim(0.17 / c, 1, 1.9) : lim(0.085 / c, 1, 2.6);
-const claridade = t => { const c = new OffscreenCanvas(48, 48), x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(t, 0, 0, 48, 48); const d = x.getImageData(0, 0, 48, 48).data; let s = 0; for (let i = 0; i < d.length; i += 4) for (let k = 0; k < 3; k++) { const v = d[i + k] / 255; s += [0.2126, 0.7152, 0.0722][k] * (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); } return s / 2304 + 1e-4; };
+export const claridade = t => { const c = new OffscreenCanvas(48, 48), x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(t, 0, 0, 48, 48); const d = x.getImageData(0, 0, 48, 48).data; let s = 0; for (let i = 0; i < d.length; i += 4) for (let k = 0; k < 3; k++) { const v = d[i + k] / 255; s += [0.2126, 0.7152, 0.0722][k] * (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); } return s / 2304 + 1e-4; };
+/** Exposição longa para quando está tão escuro que o automático já chegou no fim (tempo e ISO no máximo) e a imagem continua escura. t: tempo do automático em ms, L: claridade média do visor.
+    Com mais luz que isso não compensa: o tremido da mão come o ganho. */
+export function longaPara(t, L, cap, gente, ev = 0) {
+  if (!(t >= 28) || L > 0.05) return null; const ms = Math.min(gente ? 66.7 : 100, cap.exposureTime.max / 10), alvo = 0.085 * 2 ** ev / Math.max(L, 0.001); if (Math.min(alvo, ms / t) < 1.45) return null; // múltiplos de 1/120 s: a lâmpada não risca a foto
+  return { ms, iso: Math.round(lim(cap.iso.max * t / ms * alvo, cap.iso.min, cap.iso.max)) };
+}
+/** Espera o vídeo mostrar a exposição nova e parar de mudar. Devolve a claridade, ou 0 se não aconteceu. */
+async function assentar(cam, chegou, limite) { const t0 = performance.now(); let L = 0, a = 0; while (performance.now() - t0 < limite) { await proximoQuadro(cam.v); L = claridade(cam.v); if (chegou(L) && Math.abs(L / a - 1) < 0.08) return L; a = L; } return 0; }
+/** Põe a exposição longa. Devolve {ms, iso, de, para}, ou null se ela não serve aqui: aí o automático já voltou. */
+async function alongar(cam, visor, gente) {
+  const L0 = claridade(visor), m = L0 <= 0.05 && cam.podeManual && !(cam.folga && performance.now() - cam.folga < 9e4) ? longaPara(await cam.tempoAgora() || await cam.ritmo(), L0, cam.cap, gente, cam.evAgora || 0) : null; if (!m) return null;
+  const L = await cam.manual(m.ms, m.iso) ? await assentar(cam, x => x > L0 * 1.25, 1900) : 0; if (L && L < 0.15) return { ...m, de: +L0.toFixed(4), para: +L.toFixed(4) };
+  if (L) cam.folga = performance.now(); else cam.recusas = (cam.recusas || 0) + 1; // clareou demais: o automático tinha folga e escolheu o escuro para não estourar as luzes
+  await cam.automatica(); await assentar(cam, x => Math.abs(x / L0 - 1) < 0.3, 1000); return null;
+}
 /** A noite e o contraluz: soma o vídeo do instante do toque, tira a foto cheia e junta as duas. Devolve {blob, bitmap, origem, conf, jan, n} ou null. */
-export async function somada({ cam, olho, visao, passo, aoCaptar }, visor, nota) {
-  const luz = visao?.cena?.luz?.tipo, gente = GENTE.has(visao?.cena?.tipo), t0 = performance.now(), cru = { rot: 0, espelho: false, claridade: 1 }; let p = null, r = null;
-  try { p = await empilhar(cam, k => passo?.(k * 0.7), gente ? 8 : 12, gente ? 1100 : 1900); } catch (e) { console.warn('Mirante, pilha:', e); } nota.pilha = p ? p.n : 0; nota.msPilha = Math.round(performance.now() - t0);
-  try { r = await cam.foto({ teto: 4200 }); } catch (e) { console.warn('Mirante, foto da noite:', e); } passo?.(1); aoCaptar?.(); nota.msFoto = Math.round(performance.now() - t0) - nota.msPilha;
+export async function somada({ cam, olho, visao, passo, aoCaptar, aoEscuro }, visor, nota) {
+  const luz = visao?.cena?.luz?.tipo, gente = GENTE.has(visao?.cena?.tipo), t0 = performance.now(), cru = { rot: 0, espelho: false, claridade: 1 }; let p = null, r = null, longa = null;
+  try {
+    if (luz !== 'contraluz') try { longa = await alongar(cam, visor, gente); } catch (e) { console.warn('Mirante, exposição longa:', e); nota.falha = e.message; } if (longa) { nota.longa = longa; aoEscuro?.(); }
+    try { p = await empilhar(cam, k => passo?.(k * 0.7), longa ? (gente ? 6 : 8) : gente ? 8 : 12, longa ? 1300 : gente ? 1100 : 1900); } catch (e) { console.warn('Mirante, pilha:', e); } nota.pilha = p ? p.n : 0; nota.msPilha = Math.round(performance.now() - t0);
+    if (longa) await cam.manual(longa.ms, longa.iso); // de novo: um quadro atrasado do automático pode ter trocado o tempo que o Chrome guarda para a foto
+    try { r = await cam.foto({ teto: 4200 }); } catch (e) { console.warn('Mirante, foto da noite:', e); } nota.exif = r?.exif;
+  } finally { if (longa) await cam.automatica(); }
+  passo?.(1); aoCaptar?.(); nota.msFoto = Math.round(performance.now() - t0) - nota.msPilha;
   if (r?.origem === 'foto') {
     const conf = conferir(r.bitmap, visor), jan = conf.duvida ? null : janela(r.bitmap, visor, conf); let usa = conf.claridade > 0.42; nota.conf = { rot: conf.rot, esp: conf.espelho, r: +conf.r.toFixed(2), luz: +conf.claridade.toFixed(2) }; if (jan && !jan.igual) nota.janela = +jan.w.toFixed(3); if (!usa) nota.trocou = 'escura';
     if (usa && p && gente && olho?.modelos.has('malha')) try { // piscou na foto e não na pilha
@@ -76,7 +96,7 @@ export async function somada({ cam, olho, visao, passo, aoCaptar }, visor, nota)
   r?.bitmap.close(); if (!p) return null; const t = await deTela(p.fechar({ ganho: ganhoDe(luz, p.claridade()), nitidez: 0.3 })); return { ...t, origem: 'pilha', conf: cru, jan: null, n: p.n };
 }
 
-/** Faz a foto. ctx: {cam, sens, rec, visao, olho, pref, q, corpo, passo, aoCaptar} · Devolve {f, blob, bitmap}. */
+/** Faz a foto. ctx: {cam, sens, rec, visao, olho, pref, q, corpo, passo, aoCaptar, aoEscuro} · Devolve {f, blob, bitmap}. */
 export async function fotografar(ctx) { tirando++; try { return await tirar(ctx); } finally { tirando--; } }
 async function tirar(ctx) {
   const { cam, sens, rec, visao, olho, pref, passo } = ctx, corpo = CORPO[pref.corpo] || CORPO.mirante, v = cam.v, frontal = cam.frontal, solta = frontal && pref.espelho === false; // selfie sai como no visor (espelhada), salvo se a pessoa pedir o contrário

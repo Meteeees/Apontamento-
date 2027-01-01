@@ -1,7 +1,7 @@
 /* Service worker do Mirante: faz o app abrir sem internet e recebe fotos compartilhadas de outros apps.
    Só mexe em caches que começam com "mr-" (os outros apps do site têm os seus).
    Troque VERSAO a cada publicação: é isso que faz o app instalado baixar os arquivos novos. */
-const VERSAO = 'mr-2027-01-01a';
+const VERSAO = 'mr-2027-01-01b';
 const CACHE_IA = 'mr-ia-1.4.0'; // modelos (~52 MB): guardados na primeira vez que a câmera liga
 const ARQUIVOS = [
   './', 'index.html', 'css/mirante.css', 'manifest.webmanifest', 'icones/icone.svg', 'icones/icone-192.png', 'icones/icone-512.png', 'icones/icone-mascara-512.png', 'icones/apple-touch-icon.png',
