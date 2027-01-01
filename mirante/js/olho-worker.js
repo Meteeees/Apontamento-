@@ -58,6 +58,7 @@ function iniciar() {
       catch (e) { falhas.push(nome); console.warn('Mirante: modelo não carregou', nome, e); }
     }
     postMessage({ t: 'olho', falhas });
+    setTimeout(async () => { const u = IA + 'pessoa.tflite'; try { if (!await caches.match(u)) await baixar(u, () => {}); } catch { /* fica para a primeira foto com gente */ } }, 1500);
     if (falhas.length === MODELOS.length) { carregando = null; throw new Error('sem modelos'); }
   })();
 }

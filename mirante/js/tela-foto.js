@@ -6,7 +6,8 @@ import { PARTES, NOME_PARTE, miudo } from './fotografo.js';
 import { tamanho } from './enquadre.js';
 import { guardar, apagar, coisa, original } from './banco.js';
 import { revelar, provas, arquivo, nomeArquivo, miniatura, emPe, assentar } from './laboratorio.js';
-import { emPe as desenharEmPe } from './captura.js';
+import { emPe as desenharEmPe, acabar } from './captura.js';
+import { pref } from './pref.js';
 import { fatiar, tamanhoFinal } from './moldura.js';
 import { paraJpeg } from './camera.js';
 
@@ -44,7 +45,13 @@ export function abrirFoto(app, f, { depois } = {}) {
   function ajustes() {
     const m = f.man, r = (n, k, op = {}) => regua(n, { valor: Math.round((m[k] || 0) * 100), ...op }, v => { m[k] = v / 100; muda(); }); painel.append(r('Luz', 'luz'), r('Contraste', 'contraste'), r('Cor', 'cor'), r('Calor', 'calor'), r('Tom, do verde ao rosa', 'tom'), r('Sombras', 'sombras'), r('Detalhe', 'clareza'), r('Névoa', 'nevoa', { min: 0 }),
       regua('Grão', { min: 0, max: 200, valor: Math.round((f.graoX ?? 1) * 100), zero: Math.round((f.graoA ?? 1) * 100), texto: v => v + '%' }, v => { f.graoX = v / 100; muda(); }), f.masc ? regua('Fundo desfocado', { min: 0, max: 100, valor: Math.round((f.fundo || 0) * 100), zero: Math.round((f.quanto || 0) * 100) }, v => { f.fundo = v / 100; muda(); }) : '', regua('Luz vazada', { min: 0, max: 100, valor: Math.round((f.vaza || 0) * 100) }, v => { f.vaza = v / 100; muda(); }),
-      el('button.botao.cheio', { style: 'margin-top:10px', onclick: () => { f.man = {}; f.graoX = f.graoA ?? 1; f.fundo = f.masc && f.quanto ? f.quanto : 0; muda(); mudarAba('ajustes'); } }, 'Voltar ao automático'));
+      el('button.botao.cheio', { style: 'margin-top:10px', onclick: e => trabalhar(e.currentTarget, automatico) }, 'Voltar ao automático'));
+  }
+  /** Foto de uma versão antiga do app é analisada de novo, com o recorte da pessoa e o grão de hoje. O original continua o mesmo. */
+  async function automatico() {
+    f.man = {}; const antiga = f.graoA == null || f.masc && f.corte == null, o = antiga && !f.pronta && app.olho.modelos.size ? await original(f.id) : null;
+    if (o) { const b = await createImageBitmap(o), masc = f.masc; f.masc = null; try { await acabar(f, b, app.olho, { pref: { ...pref, corpo: f.corpo }, op: { fixo: true } }); } finally { b.close(); if (!f.masc && f.corte == null) f.masc = masc; } } // sem o modelo (falta internet), fica o recorte que havia
+    f.graoX = f.graoA ?? 1; f.fundo = f.masc && f.quanto ? f.quanto : 0; muda(); if (vivo) mudarAba('ajustes');
   }
   function quadro() {
     if (f.pronta) { painel.append(el('p.apoio', {}, 'Esta é uma montagem de várias fotos: o quadro dela não muda.'), chave('Data no canto', '', f.data, v => { f.data = v; muda(); })); return; }

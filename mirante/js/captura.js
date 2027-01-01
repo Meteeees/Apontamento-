@@ -11,7 +11,7 @@ import { notaDe } from './fotografo.js';
 
 const dorme = ms => new Promise(o => setTimeout(o, ms));
 const lim = (v, a, b) => v < a ? a : v > b ? b : v;
-let pilha = null;
+let pilha = null, tirando = 0;
 
 /** Desenha num canvas a imagem de origem já em pé (e espelhada, se for o caso), na largura pedida. */
 export function emPe(img, rot, espelho, lado = 640) {
@@ -54,7 +54,7 @@ const deTela = async t => { const [bitmap, blob] = await Promise.all([createImag
 const ganhoDe = (luz, c) => luz === 'contraluz' ? lim(0.17 / c, 1, 1.9) : lim(0.085 / c, 1, 2.6);
 const claridade = t => { const c = new OffscreenCanvas(48, 48), x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(t, 0, 0, 48, 48); const d = x.getImageData(0, 0, 48, 48).data; let s = 0; for (let i = 0; i < d.length; i += 4) for (let k = 0; k < 3; k++) { const v = d[i + k] / 255; s += [0.2126, 0.7152, 0.0722][k] * (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); } return s / 2304 + 1e-4; };
 /** A noite e o contraluz: soma o vídeo do instante do toque, tira a foto cheia e junta as duas. Devolve {blob, bitmap, origem, conf, jan, n} ou null. */
-async function somada({ cam, olho, visao, passo, aoCaptar }, visor, nota) {
+export async function somada({ cam, olho, visao, passo, aoCaptar }, visor, nota) {
   const luz = visao?.cena?.luz?.tipo, gente = GENTE.has(visao?.cena?.tipo), t0 = performance.now(), cru = { rot: 0, espelho: false, claridade: 1 }; let p = null, r = null;
   try { p = await empilhar(cam, k => passo?.(k * 0.7), gente ? 8 : 12, gente ? 1100 : 1900); } catch (e) { console.warn('Mirante, pilha:', e); } nota.pilha = p ? p.n : 0; nota.msPilha = Math.round(performance.now() - t0);
   try { r = await cam.foto({ teto: 4200 }); } catch (e) { console.warn('Mirante, foto da noite:', e); } passo?.(1); aoCaptar?.(); nota.msFoto = Math.round(performance.now() - t0) - nota.msPilha;
@@ -74,8 +74,9 @@ async function somada({ cam, olho, visao, passo, aoCaptar }, visor, nota) {
   r?.bitmap.close(); if (!p) return null; const t = await deTela(p.fechar({ ganho: ganhoDe(luz, p.claridade()), nitidez: 0.3 })); return { ...t, origem: 'pilha', conf: cru, jan: null, n: p.n };
 }
 
-/** Faz a foto. ctx: {cam, sens, rec, visao, olho, pref, q, corpo, passo, aoCaptar} · Devolve {f, blob}. */
-export async function fotografar(ctx) {
+/** Faz a foto. ctx: {cam, sens, rec, visao, olho, pref, q, corpo, passo, aoCaptar} · Devolve {f, blob, bitmap}. */
+export async function fotografar(ctx) { tirando++; try { return await tirar(ctx); } finally { tirando--; } }
+async function tirar(ctx) {
   const { cam, sens, rec, visao, olho, pref, passo } = ctx, corpo = CORPO[pref.corpo] || CORPO.mirante, v = cam.v, frontal = cam.frontal, solta = frontal && pref.espelho === false; // selfie sai como no visor (espelhada), salvo se a pessoa pedir o contrário
   const s = { pitch: sens.pitch, roll: sens.roll, quarto: sens.quarto, tem: sens.tem, giro: sens.giro }, pv = s.quarto % 2 ? v.videoHeight / v.videoWidth : v.videoWidth / v.videoHeight, q0 = ctx.q || quadroCentral(pv, corpo.razao, 1), quando = Date.now(), volta = frontal ? -s.quarto : s.quarto, deitada = pv > 1;
   let modo = rec.modo; if (rec.ev < -0.25 && modo !== 'quatro') { const antes = cam.evAgora || 0, agora = await cam.ev((pref.ev || 0) + rec.ev); if (Math.abs(agora - antes) > 0.2) await dorme(400); } // segura o céu antes de estourar
@@ -119,7 +120,8 @@ export function endireitar(f, s, v) {
 
 /** Foto cheia com ruído visível (sombra, lugar fechado): limpa sozinha, sem pilha. Devolve {blob, bitmap} ou null se ela já é limpa. */
 export async function limparSe(f, bitmap) {
-  if (f.origem !== 'foto' || f.capta?.limpeza || f.pronta || f.ow * f.oh > 17e6) return null; const L = limpar(placa(), bitmap, { minimo: 1.9, forca: 0.75, nitidez: 0.3 }); if (!L) return null; f.capta = { ...f.capta, limpeza: { ruido: L.ruido, ms: L.ms, fez: !!L.tela } }; return L.tela ? deTela(L.tela) : null;
+  while (tirando) await dorme(150); // a placa de vídeo está com a foto que está sendo tirada
+  if (f.origem !== 'foto' || f.capta?.limpeza || f.pronta || f.ow * f.oh > 17e6) return null; const L = limpar(placa(), bitmap, { minimo: 1.6, forca: 0.8, nitidez: 0.3 }); if (!L) return null; f.capta = { ...f.capta, limpeza: { ruido: L.ruido, ms: L.ms, fez: !!L.tela } }; return L.tela ? deTela(L.tela) : null;
 }
 /** Depois do clique, com calma: olha a foto cheia, acerta o recorte, mede a luz e separa a pessoa do fundo. */
 export async function acabar(f, bitmap, olho, { pref = {}, op = {}, importada = false } = {}) {

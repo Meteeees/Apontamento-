@@ -10,6 +10,9 @@ import { FILMES, tabela, passar, TAB } from '../js/filmes.js';
 import { CORPOS, LENTES } from '../js/objetos.js';
 import { comum } from '../js/camera.js';
 import { converter } from '../js/captura.js';
+import { chaveFoto } from '../js/pasta.js';
+import { alinhar, afinar } from '../js/empilhar.js';
+import { medida } from '../js/laboratorio.js';
 import { matriz, encaixar, aplica } from '../js/revelar.js';
 import { paraTela, pontoTela, pontoEmPe } from '../js/visor.js';
 import { prender, MIRA } from '../js/mira.js';
@@ -80,7 +83,7 @@ test('cena: sol alto não é pôr do sol, e noite é noite', () => {
 });
 
 test('receitas: toda cena tem filme, lente e modo que existem', () => {
-  const ids = new Set(FILMES.map(f => f.id)); for (const tipo of Object.keys(NOMES)) for (const luz of ['boa', 'noite', 'contraluz', 'dura', 'fraca']) { const r = receita({ tipo, luz: { tipo: luz, forca: 0.5, dourada: luz === 'boa' } }, { corpo: 'mirante', lente: 'auto', filme: 'auto' }, {}); assert.ok(ids.has(r.filme), `${tipo}: ${r.filme}`); for (const f of r.filmes) assert.ok(ids.has(f), f); assert.ok(r.esc[0] >= 1 && r.esc[1] >= r.esc[0] && r.esc[1] <= 3); if (r.modo === 'pilha') assert.ok(r.esc[1] <= 1.5); }
+  const ids = new Set(FILMES.map(f => f.id)); for (const tipo of Object.keys(NOMES)) for (const luz of ['boa', 'noite', 'contraluz', 'dura', 'fraca']) { const r = receita({ tipo, luz: { tipo: luz, forca: 0.5, dourada: luz === 'boa' } }, { corpo: 'mirante', lente: 'auto', filme: 'auto' }, {}); assert.ok(ids.has(r.filme), `${tipo}: ${r.filme}`); for (const f of r.filmes) assert.ok(ids.has(f), f); assert.ok(r.esc[0] >= 1 && r.esc[1] >= r.esc[0] && r.esc[1] <= 3); if (r.modo === 'pilha') assert.ok(r.esc[1] <= 2); assert.ok(r.grao > 0 && r.grao < 1 && (luz !== 'noite' || r.grao <= 0.4), 'grão discreto'); if (luz === 'noite' && r.fundo) assert.ok(r.fundo < 0.3, 'à noite o desfoque é leve'); }
   const cinza = v => { const p = new Uint8ClampedArray(36 * 48 * 4); for (let i = 0; i < p.length; i += 4) { const x = v + (i / 4) % 40 - 20; p[i] = p[i + 1] = p[i + 2] = x; p[i + 3] = 255; } return p; }; const e = ajusteAuto(cinza(45), null), c = ajusteAuto(cinza(215), null); assert.ok(e.ev > c.ev, 'cena escura clareia mais que a clara'); for (const a of [e, c]) assert.ok(Math.abs(a.ev) <= 1.36 && a.wb.every(x => x > 0.7 && x < 1.4));
 });
 
@@ -129,6 +132,18 @@ test('textos: curtos, sem exclamação nem emoji, com seta e motivo', () => {
   assert.equal(miudo('O topo está cortado: aponte um pouco para cima'), 'aponte um pouco para cima'); assert.equal(miudo('Vire um pouco'), 'vire um pouco'); assert.ok(alvosPrato('alto').some(a => a[0] > -20) && alvosPrato('raso').some(a => a[0] < -80));
   assert.equal(new Set(CORPOS.map(c => c.id)).size, CORPOS.length); assert.equal(new Set(LENTES.map(l => l.id)).size, LENTES.length);
 });
+test('pilha: acha o tremido da mão, primeiro no quadro todo e depois por região', () => {
+  const f = (x, y) => 128 + 40 * Math.sin(x / 7 + 1) * Math.cos(y / 9) + 30 * Math.sin((x + 2 * y) / 13) + 20 * Math.cos(x * y / 900), im = (w, h, k, dx, dy) => Float32Array.from({ length: w * h }, (_, i) => f((i % w) / k + dx, (i / w | 0) / k + dy)), [w, h, dx, dy] = [180, 240, 2.4, -1.3];
+  const a = im(w, h, 1, 0, 0), b = im(w, h, 1, dx, dy), r = alinhar(a, b, w, h); perto(r.d[0] * w, -dx, 0.35); perto(r.d[1] * h, -dy, 0.35); perto(r.giro, 0, 0.002);
+  const q = afinar(im(540, 720, 3, 0, 0), im(540, 720, 3, dx, dy), 540, 720, a, b, w, h, r.m, 12, 16), o = q.o || q; for (let j = 1; j < 15; j++) for (let i = 1; i < 11; i++) { const u = (i + 0.5) / 12, v = (j + 0.5) / 16, k = (j * 12 + i) * 2; perto((r.m[0] * u + r.m[1] * v + r.m[2] + o[k] - u) * w, -dx, 0.12, 'região x'); perto((r.m[3] * u + r.m[4] * v + r.m[5] + o[k + 1] - v) * h, -dy, 0.12, 'região y'); }
+});
+
+test('50 MP: só fotos da câmera, em ordem de tempo, e a de 12 MP sai inteira', () => {
+  const l = ['20261231_223532.jpg', '20261231_223532(0).jpg', '20270101_000001.heic', '20261231_223531_001.jpg'].map(chaveFoto).sort(); assert.deepEqual(l.map(k => k.slice(18)), ['20261231_223531_001.jpg', '20261231_223532.jpg', '20261231_223532(0).jpg', '20270101_000001.heic']);
+  for (const n of ['Screenshot_20261231_223532.jpg', 'IMG_0001.jpg', '20261231_223532.mp4', '.trashed-1767-20261231_223532.jpg']) assert.equal(chaveFoto(n), null, n);
+  const q = { x: 0, y: 0, w: 1, h: 1 }; assert.deepEqual(medida({ ow: 4080, oh: 3060, rot: 0, q }), { W: 4080, H: 3060 }); assert.deepEqual(medida({ ow: 4080, oh: 3060, rot: 1, q }), { W: 3060, H: 4080 }); const m = medida({ ow: 8160, oh: 6120, rot: 0, q }); assert.ok(m.W * m.H <= 25.1e6 && Math.abs(m.W / m.H - 4 / 3) < 0.01);
+});
+
 test('sem internet: o service worker guarda todos os arquivos que o app usa', () => {
   const sw = le('sw.js'), lista = [...sw.match(/const ARQUIVOS = \[([\s\S]*?)\];/)[1].matchAll(/'([^']+)'/g)].map(m => m[1]); for (const f of lista) if (f !== './') assert.ok(fs.existsSync(path.join(RAIZ, f)), `falta ${f}`);
   for (const d of ['js', 'css', 'icones']) for (const f of fs.readdirSync(path.join(RAIZ, d))) assert.ok(lista.includes(`${d}/${f}`), `${d}/${f} fora da lista`); assert.match(sw, /const VERSAO = 'mr-\d{4}-\d\d-\d\d[a-z]'/); assert.ok(!/caches\.keys\(\)[^;]*delete/.test(sw.replace(/startsWith\('mr-'\)/, '')) || sw.includes("startsWith('mr-')"), 'só apaga os próprios caches');

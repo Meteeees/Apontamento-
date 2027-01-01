@@ -6,7 +6,8 @@ import { Sensores } from './sensores.js';
 import { Olho } from './olho.js';
 import { Visor } from './visor.js';
 import { fotografar, acabar, juntar, limparSe } from './captura.js';
-import { abrirCinquenta, estadoPasta, fotosNovas, foiLa } from './pasta.js';
+import { estadoPasta, fotosNovas, foiLa } from './pasta.js';
+import { abrirCinquenta } from './tela-cinquenta.js';
 import { CORPOS, CORPO, LENTES, LENTE, desenhoCorpo, desenhoLente, desenhoFilme } from './objetos.js';
 import { FILMES, FILME } from './filmes.js';
 import { DICAS, miudo } from './fotografo.js';
@@ -43,7 +44,7 @@ function capa(...f) { const c = $('#capa'); c.hidden = !f.length; c.replaceChild
 function apresentar() {
   const i = (n, t) => el('li', {}, el('span', { html: ic(n) }), el('span', {}, t));
   capa(el('h1', {}, 'Mirante'), el('ul', {}, i('angulo', 'Mostra onde ficar, a que altura e para onde virar.'), i('sol', 'Percebe a cena e a luz e escolhe lente, filme e jeito de captar.'), i('pessoa', 'As fotos ficam só no seu celular.')),
-    el('button.principal', { onclick: () => { gravar({ visto: true }); ligar(); } }, 'Ligar a câmera'), el('small', {}, 'Na primeira vez ele baixa 35 MB para reconhecer as cenas. Depois funciona sem internet.'));
+    el('button.principal', { onclick: () => { gravar({ visto: true }); ligar(); } }, 'Ligar a câmera'), el('small', {}, 'Na primeira vez ele baixa 52 MB para reconhecer as cenas. Depois funciona sem internet.'));
 }
 const ERROS = {
   NotAllowedError: ['A câmera está bloqueada', 'Abra as informações do app ou o cadeado ao lado do endereço, toque em Permissões e libere a câmera. Depois toque em Tentar de novo.'],

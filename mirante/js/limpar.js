@@ -7,6 +7,8 @@ const COR = CAB + `
 vec3 ida(vec3 c){ return vec3(dot(c, vec3(.25,.5,.25)), (c.r-c.b)*.5+.5, dot(c, vec3(-.25,.5,-.25))+.5); }
 vec3 volta(vec3 y){ float t = y.x-y.z+.5; return vec3(t+y.y-.5, y.x+y.z-.5, t-y.y+.5); }
 float ru(vec4 n, float y){ return y<.18 ? mix(n.x, n.y, clamp((y-.07)/.11, 0., 1.)) : y<.35 ? mix(n.y, n.z, (y-.18)/.17) : mix(n.z, n.w, clamp((y-.35)/.3, 0., 1.)); }
+// onde a região é cheia de textura o olho não vê ruído, e limpar ali só apagaria detalhe
+vec2 calma(sampler2D te, vec2 n){ return 1.-.85*smoothstep(vec2(1.5), vec2(5.), texture(te, uv).yz/256./n); }
 // ponto sozinho, fora da faixa dos oito vizinhos e sem passar muito do ruído, é defeito e não detalhe
 vec3 semPonto(vec3 c, vec3 mn, vec3 mx, vec2 n){ vec3 l = clamp(c, mn, mx), e = abs(c-l); return vec3(e.x<6.*sqrt(n.x) ? l.x : c.x, max(e.y, e.z)<6.*sqrt(n.y) ? l.yz : c.yz); }
 `, TOQUES = `const vec2 T[21] = vec2[21](vec2(0.), vec2(1.,0.), vec2(-1.,0.), vec2(0.,1.), vec2(0.,-1.), vec2(1.,1.), vec2(-1.,1.), vec2(1.,-1.), vec2(-1.,-1.), vec2(2.,0.), vec2(-2.,0.), vec2(0.,2.), vec2(0.,-2.), vec2(2.,1.), vec2(-2.,-1.), vec2(1.,2.), vec2(-1.,-2.), vec2(2.,-1.), vec2(-2.,1.), vec2(1.,-2.), vec2(-1.,2.));
@@ -33,31 +35,32 @@ void main(){ float D = 0., C = 0.; vec3 a = texture(ab, uv).rgb; for(int i=0;i<1
   encolhe: CAB + `uniform sampler2D t; uniform vec2 px;
 void main(){ float m = 1.; for(int j=-2;j<=2;j++) for(int i=-2;i<=2;i++) if(i*i+j*j<7) m = min(m, texture(t, uv+vec2(float(i),float(j))*px*1.5).x); cor = vec4(m); }`,
   // junta um tamanho de detalhe: pilha onde confere com a foto, e o que sobrar na altura do ruído sai
-  junta: COR + TOQUES + `uniform sampler2D s, s1, k, k1, r, ab, mv; uniform vec2 px, forca; uniform vec4 nY, nC; uniform float comK, nf, t, anel;
+  junta: COR + TOQUES + `uniform sampler2D s, s1, k, k1, r, ab, mv, te; uniform vec2 px, forca; uniform vec4 nY, nC; uniform float comK, nf, t, anel;
 void main(){ vec3 s0 = texture(s1, uv).rgb, c0, mn = vec3(1.), mx = vec3(0.); vec2 n = vec2(ru(nY, s0.x), ru(nC, s0.x))+1e-7, v = vec2(0.), o = vec2(0.), d2 = vec2(0.), vk = vec2(0.); vec3 b = vec3(0.), bk = vec3(0.), a = vec3(1.); float pk = 0.; if(comK>.5){ a = texture(ab, uv).rgb; pk = texture(k, uv).a*texture(mv, uv).x; }
  for(int i=1;i<9;i++){ c0 = texture(s, uv+T[i]*px).rgb; mn = min(mn, c0); mx = max(mx, c0); } c0 = semPonto(texture(s, uv).rgb, mn, mx, n);
  for(int i=0;i<21;i++){ vec2 u = uv+T[i]*px; vec3 c = (i==0 ? c0 : texture(s, u).rgb)-texture(s1, u).rgb; vec2 q2 = vec2(c.x*c.x, dot(c.yz,c.yz)); if(i<9) v += q2; else o += q2; if(i==0) b = c; if(pk>.15){ vec3 q = (texture(k, u).rgb-texture(k1, u).rgb)*a, d = q-c; d2 += vec2(d.x*d.x, dot(d.yz,d.yz)); vk += vec2(q.x*q.x, dot(q.yz,q.yz)); if(i==0) bk = q; } }
  v = anel>.5 ? min(v/9., o/6.) : (v+o)/21.; d2 /= 21.; vk /= 21.; vec2 w = vec2(0.); float nk = max(1., nf*pk);
  if(pk>.15){ vec2 e = d2/(n*(1.+1./nk)); w = (1.-smoothstep(1.7, 5., e))*smoothstep(.15, .4, pk); w.y *= .35+.65*w.x; }
- vec3 m = b+vec3(w.x, w.yy)*(bk-b); vec2 resto = (1.-w)*(1.-w)+w*w/nk, vm = mix(v, vk, w), g = mix(vec2(1.), max(vec2(0.), 1.-t*n*resto/max(vm, 1e-8)), forca);
+ vec3 m = b+vec3(w.x, w.yy)*(bk-b); vec2 resto = (1.-w)*(1.-w)+w*w/nk, vm = mix(v, vk, w), g = mix(vec2(1.), max(vec2(0.), 1.-t*n*resto/max(vm, 1e-8)), forca*calma(te, n));
  cor = vec4(texture(r, uv).rgb+m*g.xyy, 1.); }`,
   // último tamanho, só da foto: detalhe fino limpo, nitidez onde há detalhe de verdade, e a claridade
-  fecha: COR + TOQUES + `uniform sampler2D s, s1, r, r2; uniform vec2 px, forca; uniform vec4 nY, nC; uniform float t, nit, ganho;
+  fecha: COR + TOQUES + `uniform sampler2D s, s1, r, r2, te; uniform vec2 px, forca; uniform vec4 nY, nC; uniform float t, nit, ganho;
 float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233)))*43758.5453); }
 void main(){ float y1 = texture(s1, uv).x; vec2 n = vec2(ru(nY, y1), ru(nC, y1))+1e-7, v = vec2(0.); vec3 b, mn = vec3(1.), mx = vec3(0.);
  for(int i=1;i<9;i++){ vec2 u = uv+T[i]*px; vec3 c = ida(texture(s, u).rgb); mn = min(mn, c); mx = max(mx, c); c -= texture(s1, u).rgb; v += vec2(c.x*c.x, dot(c.yz,c.yz)); }
  b = semPonto(ida(texture(s, uv).rgb), mn, mx, n)-texture(s1, uv).rgb; v = (v+vec2(b.x*b.x, dot(b.yz,b.yz)))/9.;
- vec2 o = vec2(0.); for(int i=9;i<21;i++){ vec2 u = uv+T[i]*px; vec3 c = ida(texture(s, u).rgb)-texture(s1, u).rgb; o += vec2(c.x*c.x, dot(c.yz,c.yz)); } v = min(v, o/6.); vec2 c0 = max(vec2(0.), 1.-t*n/max(v, 1e-8)), g = mix(vec2(1.), c0, forca); vec3 y = texture(r, uv).rgb; float d1 = y.x-texture(r2, uv).x;
+ vec2 o = vec2(0.); for(int i=9;i<21;i++){ vec2 u = uv+T[i]*px; vec3 c = ida(texture(s, u).rgb)-texture(s1, u).rgb; o += vec2(c.x*c.x, dot(c.yz,c.yz)); } v = min(v, o/6.); vec2 c0 = max(vec2(0.), 1.-t*n/max(v, 1e-8)), g = mix(vec2(1.), c0, forca*calma(te, n)); vec3 y = texture(r, uv).rgb; float d1 = y.x-texture(r2, uv).x;
  y.x += b.x*g.x*(1.+nit*c0.x)+clamp(d1*nit*.45*c0.x, -.05, .05); y.yz += b.yz*g.y; vec3 c = clamp(volta(y), 0., 1.);
  if(ganho!=1.){ c = lin(c)*ganho; float m = max(c.r, max(c.g, c.b)); if(m>.8) c *= (.8+.2*(1.-exp(-(m-.8)/.2)))/m; c = cod(c); }
  cor = vec4(c+(h(gl_FragCoord.xy)-.5)/255., 1.); }`
 });
 
 const FAIXA = [0.02, 0.12, 0.25, 0.45, 0.97];
+const CRESCE = { y: [0, 1.1, 0.5, 0.5], c: [0, 2.5, 2.2, 1.2] }; // quanto o ruído pode mudar de uma escala para a seguinte: o de luz cai logo, o de cor é mais grosso
 /** Ruído (variância) por faixa de claridade, tirado dos ladrilhos mais lisos. Com a pilha, a diferença entre as duas conta também: nela textura não se confunde com ruído. */
 function medirRuido(d, comK, nf) {
   const Y = [], C = []; for (let f = 0; f < 4; f++) { const a = [], b = [], k = []; for (let i = 0; i < d.length; i += 4) if (d[i] >= FAIXA[f] && d[i] < FAIXA[f + 1]) { a.push(d[i + 1]); b.push(d[i + 2]); k.push(d[i + 3]); } const p = (v, q) => v.sort((x, y) => x - y)[Math.floor(v.length * q)] / 256; if (a.length < 12) { Y.push(null); C.push(null); continue; }
-    let y = p(a, 0.15) / 0.82; if (comK) y = Math.min(y * 1.6, Math.max(y * 0.5, p(k, 0.35) / (1 + 1 / nf) / 0.9)); Y.push(Math.min(y, 0.0036)); C.push(Math.min(p(b, 0.15) / 0.82, 0.006)); }
+    let y = p(a, 0.08) / 0.7; if (comK) y = Math.min(y * 1.6, Math.max(y * 0.5, p(k, 0.35) / (1 + 1 / nf) / 0.9)); Y.push(Math.min(y, 0.0036)); C.push(Math.min(p(b, 0.08) / 0.7, 0.006)); }
   const tapa = v => { const q = v.map((x, i) => x == null ? null : i).filter(x => x != null); return v.map((x, i) => x ?? (q.length ? v[q.reduce((m, j) => Math.abs(j - i) < Math.abs(m - i) ? j : m)] : 0)); }; return { y: tapa(Y), c: tapa(C) };
 }
 /** Médias numa janela quadrada, sem perder as bordas. */
@@ -91,15 +94,15 @@ export function limpar(p, foto, { pilha = false, conf = { rot: 0, espelho: false
     const R = []; R[T] = G[T]; const ruido = [], nada = G[T].t, us = []; let uso = 0, mv = null;
     for (let k = T - 1; k >= 0; k--) {
       const g = G[k], com = K && k ? 1 : 0, e = dez(Math.ceil(g.w / 16), Math.ceil(g.h / 16), true); us[k] = { s: g.t, s1: G[k + 1].t, k: com ? K[k].t : nada, k1: com ? K[k + 1].t : nada, ab: ab ? ab.t : nada, px: [1 / g.w, 1 / g.h], comK: com };
-      p.passa('energia', e, { ...us[k], prim: k ? 0 : 1 }); ruido[k] = medirRuido(ler(e), com, nf); solta(e);
+      p.passa('energia', e, { ...us[k], prim: k ? 0 : 1 }); ruido[k] = medirRuido(ler(e), com, nf); us[k].te = e.t;
     }
-    for (let k = 1; k < T; k++) for (const c of ['y', 'c']) ruido[k][c] = ruido[k][c].map((v, f) => Math.min(v, ruido[k - 1][c][f] * (k > 1 ? 0.7 : 1.05))); // ruído cai quando a imagem encolhe; o que cresce é textura
+    for (let k = 1; k < T; k++) for (const c of ['y', 'c']) ruido[k][c] = ruido[k][c].map((v, f) => Math.min(v, ruido[k - 1][c][f] * (CRESCE[c][k] ?? 0.6))); // o que passa disso é textura
     const md = k => Math.sqrt((ruido[k].y[1] + ruido[k].y[2]) / 2) * 255, resumo = [+md(0).toFixed(2), +md(1).toFixed(2), +md(2).toFixed(2)]; if (Math.max(md(0), md(1)) < minimo) return { tela: null, ruido: resumo, ms: Math.round(performance.now() - t0) };
     if (K) { const g = G[2], soma = [0, 1, 2, 3].map(f => ruido.slice(2).reduce((t, r) => t + r.y[f], 0)), a = dez(g.w, g.h, true); mv = dez(g.w, g.h, true); p.passa('mexeu', a, { s: g.t, k: K[2].t, st: G[T].t, kt: K[T].t, ab: ab.t, px: [1 / g.w, 1 / g.h], nY: soma, nf }); p.passa('encolhe', mv, { t: a.t, px: [1 / g.w, 1 / g.h] }); const d = ler(mv); for (let i = 0; i < d.length; i += 4) uso += d[i]; uso /= d.length / 4; solta(a); }
     for (let k = T - 1; k >= 0; k--) {
       const g = G[k], { y: nY, c: nC } = ruido[k], t = k < 2 ? 1.7 : k < 3 ? 1.5 : 1.2;
       if (k) { const a = R[k] = dez(g.w, g.h, k > 2); p.passa('junta', a, { ...us[k], mv: mv ? mv.t : nada, r: R[k + 1].t, nY, nC, nf, t, anel: k < 3 ? 1 : 0, forca: [forca, Math.min(1, forca * 1.12)] }); }
-      else { p.tela.width = W; p.tela.height = H; p.passa('fecha', null, { s: g.t, s1: G[1].t, r: R[1].t, r2: R[2].t, px: us[0].px, nY, nC, t, nit: nitidez, ganho, forca: [forca, 1] }); }
+      else { p.tela.width = W; p.tela.height = H; if (gl.drawingBufferWidth !== W || gl.drawingBufferHeight !== H) return null; p.passa('fecha', null, { s: g.t, s1: G[1].t, r: R[1].t, r2: R[2].t, px: us[0].px, te: us[0].te, nY, nC, t, nit: nitidez, ganho, forca: [forca, 1] }); }
     }
     return { tela: p.tela, ruido: resumo, uso: +uso.toFixed(2), mov, nitida: nitida && +nitida.toFixed(2), ms: Math.round(performance.now() - t0) };
   } finally { for (const a of lixo) { gl.deleteTexture(a.t); if (a.f) gl.deleteFramebuffer(a.f); } }

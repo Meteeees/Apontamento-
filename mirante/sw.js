@@ -1,19 +1,19 @@
 /* Service worker do Mirante: faz o app abrir sem internet e recebe fotos compartilhadas de outros apps.
    Só mexe em caches que começam com "mr-" (os outros apps do site têm os seus).
    Troque VERSAO a cada publicação: é isso que faz o app instalado baixar os arquivos novos. */
-const VERSAO = 'mr-2026-12-31b';
-const CACHE_IA = 'mr-ia-1.4.0'; // modelos (~35 MB): guardados na primeira vez que a câmera liga
+const VERSAO = 'mr-2027-01-01a';
+const CACHE_IA = 'mr-ia-1.4.0'; // modelos (~52 MB): guardados na primeira vez que a câmera liga
 const ARQUIVOS = [
   './', 'index.html', 'css/mirante.css', 'manifest.webmanifest', 'icones/icone.svg', 'icones/icone-192.png', 'icones/icone-512.png', 'icones/icone-mascara-512.png', 'icones/apple-touch-icon.png',
   'fontes/barlow-400.woff2', 'fontes/barlow-600.woff2', 'fontes/barlow-700.woff2', 'fontes/goldman-700.woff2',
-  'js/app.js', 'js/banco.js', 'js/camera.js', 'js/captura.js', 'js/cena.js', 'js/empilhar.js', 'js/enquadre.js', 'js/filmes.js', 'js/fotografo.js', 'js/guia.js', 'js/ideias.js', 'js/laboratorio.js', 'js/leitura.js', 'js/mira.js', 'js/moldura.js', 'js/objetos.js', 'js/olho.js', 'js/olho-worker.js', 'js/pref.js', 'js/receitas.js', 'js/revelar.js', 'js/sensores.js', 'js/tela-ajustes.js', 'js/tela-foto.js', 'js/tela-rolo.js', 'js/ui.js', 'js/visor.js'
+  'js/app.js', 'js/banco.js', 'js/camera.js', 'js/captura.js', 'js/cena.js', 'js/empilhar.js', 'js/enquadre.js', 'js/filmes.js', 'js/fotografo.js', 'js/guia.js', 'js/ideias.js', 'js/laboratorio.js', 'js/leitura.js', 'js/limpar.js', 'js/mira.js', 'js/moldura.js', 'js/objetos.js', 'js/olho.js', 'js/olho-worker.js', 'js/pasta.js', 'js/pref.js', 'js/receitas.js', 'js/revelar.js', 'js/sensores.js', 'js/tela-ajustes.js', 'js/tela-cinquenta.js', 'js/tela-foto.js', 'js/tela-rolo.js', 'js/ui.js', 'js/visor.js'
 ];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSAO).then(c => c.addAll(ARQUIVOS.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('mr-') && k !== VERSAO && k !== CACHE_IA).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('mr-') && k !== VERSAO && k !== CACHE_IA).map(k => caches.delete(k)))).then(() => caches.open(CACHE_IA)).then(c => c.delete('ia/fundo.tflite')).then(() => self.clients.claim())); // fundo.tflite: modelo antigo, trocado por pessoa.tflite
 });
 
 self.addEventListener('fetch', e => {
