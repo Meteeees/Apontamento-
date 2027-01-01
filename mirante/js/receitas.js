@@ -7,9 +7,9 @@ const lim = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v;
 
 /* esc: quanto pode aproximar (1 = 27 mm) · filmes: do mais indicado ao mais ousado · fundo: desfoque atrás · ev: exposição na captura */
 const CENAS = {
-  retrato: { esc: [1.45, 2.6], filmes: ['caju', 'algodao', 'nanquim', 'instante'], fundo: 0.6, clareza: -0.06, modo: 'rajada' },
-  selfie: { esc: [1, 1.5], filmes: ['algodao', 'caju', 'novela', 'carvao'], fundo: 0.35, clareza: -0.08, modo: 'rajada' },
-  corpo: { esc: [1, 2.2], filmes: ['caju', 'pitanga', 'maresia', 'carvao'], fundo: 0.4, modo: 'rajada' },
+  retrato: { esc: [1.45, 2.6], filmes: ['caju', 'algodao', 'nanquim', 'instante'], fundo: 0.45, clareza: -0.06, modo: 'rajada' },
+  selfie: { esc: [1, 1.5], filmes: ['algodao', 'caju', 'novela', 'carvao'], fundo: 0.3, clareza: -0.08, modo: 'rajada' },
+  corpo: { esc: [1, 2.2], filmes: ['caju', 'pitanga', 'maresia', 'carvao'], fundo: 0.3, modo: 'rajada' },
   grupo: { esc: [1, 1.9], filmes: ['pitanga', 'domingo', 'verao', 'carvao'], fundo: 0, modo: 'rajada' },
   cenario: { esc: [1, 1.4], filmes: ['maresia', 'sertao', 'garoa', 'temporal'], clareza: 0.1, modo: 'rajada' },
   pet: { esc: [1, 2.6], filmes: ['domingo', 'caju', 'carvao', 'verao'], fundo: 0, clareza: 0.06, modo: 'rajada' },
@@ -41,11 +41,11 @@ export function receita(cena, pref = {}, extra = {}) {
   if (corpo.filme) frente(corpo.filme);
   const L = LENTE[pref.lente] || LENTE.auto, fixa = L.id !== 'auto', esc = fixa ? [Math.max(1, L.mm / 27), Math.max(1, L.mm / 27)] : [...b.esc];
   if (L.uw) esc[0] = esc[1] = 1; if (corpo.modo === 'pano') { esc[0] = 1; esc[1] = Math.min(esc[1], 1.4); }
-  if (modo === 'pilha' && !fixa) esc[1] = Math.max(esc[0], Math.min(esc[1], 1.5)); // a pilha sai do vídeo, que tem menos pixels que a foto: aproxima pouco
+  if (modo === 'pilha' && !fixa) esc[1] = Math.max(esc[0], Math.min(esc[1], 2)); // com pouca luz, aproximar demais mostra o ruído
   const filme = FILME[pref.filme] ? pref.filme : filmes[0];
   const fx = { ...(L.fx || {}) }; if (nevoa && !fx.nevoa) fx.nevoa = nevoa; fx.vinheta = (fx.vinheta || 0) + (corpo.vinheta || 0);
   if (['quatro', 'dupla'].includes(corpo.modo)) modo = 'cheia'; if (corpo.modo === 'quatro') modo = 'quatro'; if (corpo.flash && !fixa) modo = modo === 'pilha' ? 'cheia' : modo;
-  return { filme, filmes, lente: L.id, esc, modo, ev, fx, fundo: gente ? (fixa ? L.fundo || 0 : b.fundo || 0) : 0, base: { sombras, clareza: b.clarezaFixa ?? b.clareza ?? 0 } };
+  return { filme, filmes, lente: L.id, esc, modo, ev, fx, fundo: gente ? (fixa ? L.fundo || 0 : (b.fundo || 0) * (luz.tipo === 'noite' ? 0.6 : 1)) : 0, grao: ['noite', 'fraca'].includes(luz.tipo) ? 0.35 : 0.65, base: { sombras, clareza: b.clarezaFixa ?? b.clareza ?? 0 } };
 }
 export const nomeLente = (rec, escala) => rec.lente === 'auto' ? lentePerto(27 * escala) : LENTE[rec.lente];
 

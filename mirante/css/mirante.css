@@ -12,7 +12,7 @@
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { height: 100%; margin: 0; }
 body { background: var(--fundo-profundo); color: var(--texto); font: 400 16px/1.35 Barlow, system-ui, sans-serif; overscroll-behavior: none; -webkit-text-size-adjust: 100%; }
-h1, h2, h3, p, ul { margin: 0; padding: 0; } ul { list-style: none; } b { font-weight: 600; }
+h1, h2, h3, p, ul, ol { margin: 0; padding: 0; } ul, ol { list-style: none; } b { font-weight: 600; }
 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; margin: 0; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
 img, canvas, svg { display: block; } a { color: var(--lilas); }
 :focus { outline: none; } :focus-visible { outline: 3px solid var(--lilas); outline-offset: 2px; }
@@ -69,6 +69,7 @@ h3 { font-size: 17px; font-weight: 700; line-height: 1.25; } .apoio { color: var
 .folha-fundo { position: fixed; inset: 0; z-index: 40; background: rgba(17, 12, 22, .62); display: flex; align-items: flex-end; }
 .folha { width: 100%; max-height: 80dvh; background: var(--superficie); border-top: 3px double var(--filete); display: flex; flex-direction: column; padding-bottom: var(--pe); animation: sobe .18s ease-out; } .folha.alta { max-height: 92dvh; } @keyframes sobe { from { transform: translateY(40px); opacity: 0; } }
 .folha-topo { flex: none; display: flex; align-items: center; padding: 6px 6px 2px 16px; } .folha-topo h2 { flex: 1; font: 700 20px/1.15 Goldman, sans-serif; } .folha-corpo { overflow: auto; padding: 8px 16px 20px; overscroll-behavior: contain; } .folha-corpo > h3 { margin: 18px 0 8px; } .folha-corpo > h3:first-child { margin-top: 4px; }
+.passos { display: grid; gap: 12px; margin: 16px 0 18px; counter-reset: p; } .passos li { display: grid; grid-template-columns: 32px 1fr; column-gap: 12px; align-items: center; counter-increment: p; line-height: 1.25; } .passos li::before { content: counter(p); grid-row: span 2; align-self: start; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 99px; background: var(--ameixa); font-weight: 700; } .passos small { grid-column: 2; color: var(--texto-2); font-size: 14px; }
 .opcoes { display: grid; gap: 8px; } .opcoes.duas { grid-template-columns: 1fr 1fr; }
 .opcao { display: grid; grid-template-columns: 72px 1fr; align-items: center; gap: 12px; text-align: left; padding: 8px 12px 8px 8px; min-height: 64px; border-radius: 6px; background: var(--superficie-2); border: 1.5px solid transparent; } .opcao > svg, .opcao > .des > svg { width: 72px; height: 48px; } .opcao b { display: block; line-height: 1.2; } .opcao small { display: block; font-size: 14px; line-height: 1.25; color: var(--texto-2); } .opcao b span { color: var(--ouro); font-weight: 600; font-size: 14px; }
 .opcao[aria-pressed="true"], .escolha button[aria-pressed="true"], .filme[aria-pressed="true"] { background: var(--ameixa); border-color: var(--lilas); } .opcao[aria-pressed="true"] small { color: var(--texto); }
