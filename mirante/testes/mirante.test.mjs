@@ -8,8 +8,8 @@ import { decidirCena, decidirLuz, organizar, somarClasses, NOMES } from '../js/c
 import { receita, ajusteAuto } from '../js/receitas.js';
 import { FILMES, tabela, passar, TAB } from '../js/filmes.js';
 import { CORPOS, LENTES } from '../js/objetos.js';
-import { comum } from '../js/camera.js';
-import { converter } from '../js/captura.js';
+import { comum, dadosDaFoto } from '../js/camera.js';
+import { converter, longaPara } from '../js/captura.js';
 import { chaveFoto } from '../js/pasta.js';
 import { alinhar, afinar } from '../js/empilhar.js';
 import { medida } from '../js/laboratorio.js';
@@ -142,6 +142,21 @@ test('50 MP: só fotos da câmera, em ordem de tempo, e a de 12 MP sai inteira',
   const l = ['20261231_223532.jpg', '20261231_223532(0).jpg', '20270101_000001.heic', '20261231_223531_001.jpg'].map(chaveFoto).sort(); assert.deepEqual(l.map(k => k.slice(18)), ['20261231_223531_001.jpg', '20261231_223532.jpg', '20261231_223532(0).jpg', '20270101_000001.heic']);
   for (const n of ['Screenshot_20261231_223532.jpg', 'IMG_0001.jpg', '20261231_223532.mp4', '.trashed-1767-20261231_223532.jpg']) assert.equal(chaveFoto(n), null, n);
   const q = { x: 0, y: 0, w: 1, h: 1 }; assert.deepEqual(medida({ ow: 4080, oh: 3060, rot: 0, q }), { W: 4080, H: 3060 }); assert.deepEqual(medida({ ow: 4080, oh: 3060, rot: 1, q }), { W: 3060, H: 4080 }); const m = medida({ ow: 8160, oh: 6120, rot: 0, q }); assert.ok(m.W * m.H <= 25.1e6 && Math.abs(m.W / m.H - 4 / 3) < 0.01);
+});
+
+test('noite escura: exposição longa só quando o automático chegou no fim', () => {
+  const cap = { exposureTime: { min: 0.42, max: 1000 }, iso: { min: 50, max: 3200 } }, p = (t, L, gente, ev) => longaPara(t, L, cap, gente, ev);
+  for (const x of [p(25, 0.01), p(0, 0.01), p(33.3, 0.08), p(50, 0.01, true)]) assert.equal(x, null); // tem folga, não conta o tempo, já está claro, quase não ganha
+  assert.deepEqual(p(33.3, 0.01), { ms: 100, iso: 3200 }); assert.equal(p(33.3, 0.01, true).ms, 66.7); const m = p(33.3, 0.05); assert.ok(m.iso > 1700 && m.iso < 1900, m.iso); assert.ok(p(33.3, 0.03, false, -0.5).iso < p(33.3, 0.03).iso);
+});
+
+test('foto: lê o tempo e o ISO que a câmera gravou', async () => {
+  const faz = le => { // JPEG mínimo: APP0, Exif com a tabela da câmera
+    const t = new DataView(new ArrayBuffer(80)), u2 = (o, v) => t.setUint16(o, v, le), u4 = (o, v) => t.setUint32(o, v, le), item = (o, e, tipo, n, v) => { u2(o, e); u2(o + 2, tipo); u4(o + 4, n); tipo === 3 ? u2(o + 8, v) : u4(o + 8, v); };
+    t.setUint16(0, le ? 0x4949 : 0x4d4d); u2(2, 42); u4(4, 8); u2(8, 1); item(10, 0x8769, 4, 1, 26); u2(26, 2); item(28, 0x829a, 5, 1, 60); item(40, 0x8827, 3, 1, 3200); u4(60, 1); u4(64, 10);
+    return new Blob([new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 4, 0, 0, 0xff, 0xe1, 0, 88, 0x45, 0x78, 0x69, 0x66, 0, 0]), t.buffer, new Uint8Array([0xff, 0xda, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])]);
+  };
+  for (const le of [true, false]) assert.deepEqual(await dadosDaFoto(faz(le)), { ms: 100, iso: 3200 }); assert.equal(await dadosDaFoto(new Blob([new Uint8Array(64)])), null); assert.equal(await dadosDaFoto(faz(true).slice(0, 40)), null);
 });
 
 test('sem internet: o service worker guarda todos os arquivos que o app usa', () => {

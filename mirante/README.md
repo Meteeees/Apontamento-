@@ -14,6 +14,9 @@ e revela com cara de filme. Roda inteiro no celular: nenhuma foto sai dele, a n�
   piscou ou a foto saiu tremida, entra o melhor quadro do vídeo em volta do clique. Pouca luz e contraluz somam até 12 quadros
   do vídeo e juntam a soma com a foto cheia. `conferir` compara a foto com o visor e corrige giro, espelho, recorte da
   estabilização e foto que veio escura.
+- **Exposição longa** (`longaPara`, em `captura.js`): quando o automático já está no tempo máximo e a cena continua escura, o app
+  assume o obturador: 1/10 s, ou 1/15 s com gente, e o ISO que faltar. Mede no vídeo se clareou. Se o celular não obedecer, ou se
+  clarear demais, volta ao automático. Com mais luz não entra: o tremido da mão come o ganho.
 - **Limpeza** (`limpar.js`): mede o ruído na própria foto, por tamanho de detalhe e por claridade, e tira só o que está na
   altura dele. Onde há muita textura quase não mexe. Foto já limpa passa direto. Se a placa de vídeo devolver outra imagem, fica
   a foto sem limpeza.
@@ -29,8 +32,8 @@ e revela com cara de filme. Roda inteiro no celular: nenhuma foto sai dele, a n�
 Dados: IndexedDB `mirante` (fotos), `localStorage` `mr:prefs` (preferências), caches `mr-` (modelos em `mr-ia-1.4.0`, 52 MB,
 baixados uma vez). Funciona sem internet depois da primeira abertura e recebe fotos pelo Compartilhar da Galeria.
 
-Limites do navegador: sem RAW, sem controle fino de obturador e ISO, e o modo noturno da Samsung continua melhor em escuridão total
-com tripé. Para esses casos, fotografe no app da Samsung: o Mirante busca a foto na pasta da câmera ou recebe pelo Compartilhar.
+Limites do navegador: sem RAW, sem 50 MP direto e sem exposição acima de 1/10 s no A26. Em escuridão total, com tripé, o modo noturno
+da Samsung continua melhor. Para esses casos, fotografe no app da Samsung: o Mirante busca a foto na pasta da câmera ou recebe pelo Compartilhar.
 
 Testes das contas, sem navegador (Node 22 ou mais novo): `node --test mirante/testes/*.mjs`.
 A cada mudança, troque `VERSAO` em `sw.js`.

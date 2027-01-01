@@ -2,7 +2,7 @@
 import { el, ic, entrar, voltar, aviso, chave } from './ui.js';
 import { pref, gravar } from './pref.js';
 import { coisa, espaco, listar } from './banco.js';
-import { emPe, somada } from './captura.js';
+import { claridade, emPe, somada } from './captura.js';
 import { abrirCinquenta } from './tela-cinquenta.js';
 
 const tela = (nome, app, ...f) => { const corpo = el('div.tela-corpo', {}, f), r = el('section.tela', { 'aria-label': nome }, el('header.tela-topo', {}, el('button.icone', { 'aria-label': 'Voltar', html: ic('voltar'), onclick: () => voltar() }), el('h1', {}, nome)), corpo); document.body.append(r); entrar(() => { r.remove(); app.retomar(); }); return corpo; };
@@ -19,17 +19,31 @@ const limpa = o => { try { return JSON.stringify(o, (k, v) => /deviceId|groupId/
 /** Conta o que o navegador deixou o app usar neste celular. Serve para acertar o app sem ter o aparelho na mão. */
 export function abrirDiagnostico(app) {
   const { cam, sens, olho } = app, txt = el('pre.tecnico', {}, 'Lendo'), L = [], poe = (...x) => { L.push(x.join(' ')); txt.textContent = L.join('\n'); };
-  tela('Diagnóstico', app, el('p.apoio', { style: 'margin-bottom:12px' }, 'Se algo não funcionar, toque em Testar, copie e me mande o texto. Não tem foto nem localização.'), el('div.linha-botoes', { style: 'margin:0 0 14px' }, el('button.principal', { onclick: e => testar(e.currentTarget) }, 'Testar'), el('button.botao', { onclick: async () => { try { await navigator.clipboard.writeText(L.join('\n')); aviso('Copiado'); } catch { aviso('Selecione o texto e copie.'); } } }, 'Copiar')), txt); basico();
+  const vozes = () => (globalThis.speechSynthesis?.getVoices() || []).filter(v => /^pt/i.test(v.lang)).length, copia = el('button.botao', { onclick: async () => { try { await navigator.clipboard.writeText(L.join('\n')); aviso('Copiado'); } catch { aviso('Selecione o texto e copie.'); } } }, 'Copiar');
+  tela('Diagnóstico', app, el('p.apoio', { style: 'margin-bottom:12px' }, 'Toque em Testar e espere uns 20 segundos nesta tela. Depois copie o texto e me mande. Não tem foto nem localização.'), el('div.linha-botoes', { style: 'margin:0 0 14px' }, el('button.principal', { onclick: e => testar(e.currentTarget) }, 'Testar'), copia), txt); basico();
   async function basico() {
     poe('Mirante', new Date().toLocaleString('pt-BR')); poe(navigator.userAgent); poe(`tela ${innerWidth}x${innerHeight} @${devicePixelRatio} memória ${navigator.deviceMemory || '?'} GB núcleos ${navigator.hardwareConcurrency}`); poe('app instalado:', matchMedia('(display-mode: standalone)').matches ? 'sim' : 'não');
     poe('câmeras:', cam.cams.map(c => `${c.n}${c.frente ? 'F' : c.tras ? 'T' : '?'}`).join(' ') || 'ligue a câmera antes'); poe('nomes:', cam.cams.map(c => c.nome).join(' | ')); poe('vídeo:', `${cam.v.videoWidth}x${cam.v.videoHeight}`, limpa(cam.conf)); poe('pode:', limpa(cam.cap)); poe('foto:', limpa(cam.pc)); poe('última foto:', limpa(cam.diario.foto));
     poe('sensores:', sens.tem ? `inclinação ${sens.pitch.toFixed(0)} tombo ${sens.roll.toFixed(0)} direção ${sens.temYaw ? sens.yaw.toFixed(0) : 'não'}` : 'não'); poe('olho:', [...olho.modelos].join(' ') || 'não', `${Math.round(olho.ms || 0)} ms por quadro`, olho.falhas.length ? 'falhou: ' + olho.falhas.join(' ') : '', olho.erro || ''); const g = app.visor?.R?.gl, d = g?.getExtension('WEBGL_debug_renderer_info'); poe('placa:', g ? g.getParameter(d ? d.UNMASKED_RENDERER_WEBGL : g.RENDERER) : 'não', 'escala', (app.visor?.escala || 0).toFixed(2), 'meia precisão', app.visor?.R?.fx ? 'sim' : 'não', 'textura', g?.getParameter(g.MAX_TEXTURE_SIZE) || '?');
-    const u = (await listar().catch(() => [])).sort((a, b) => b.id - a.id)[0]; if (u) poe('última do rolo:', `${u.ow}x${u.oh}`, limpa({ modo: u.modo, origem: u.origem, n: u.n, luz: u.cena?.luz?.tipo, corte: u.corte, fundo: u.fundo, aj: u.aj, capta: u.capta })); const e = await espaco(); poe('espaço:', `${(e.usado / 1e6).toFixed(0)} de ${(e.total / 1e9).toFixed(1)} GB`); poe('pasta direta:', 'showDirectoryPicker' in window ? 'sim' : 'não', 'compartilhar:', navigator.canShare?.({ files: [new File([''], 'a.jpg', { type: 'image/jpeg' })] }) ? 'sim' : 'não', 'voz:', (globalThis.speechSynthesis?.getVoices() || []).filter(v => /^pt/i.test(v.lang)).length);
+    const u = (await listar().catch(() => [])).sort((a, b) => b.id - a.id)[0]; if (u) poe('última do rolo:', `${u.ow}x${u.oh}`, limpa({ modo: u.modo, origem: u.origem, n: u.n, luz: u.cena?.luz?.tipo, corte: u.corte, fundo: u.fundo, aj: u.aj, capta: u.capta })); const e = await espaco(); poe('espaço:', `${(e.usado / 1e6).toFixed(0)} de ${(e.total / 1e9).toFixed(1)} GB`); poe('pasta direta:', 'showDirectoryPicker' in window ? 'sim' : 'não', 'compartilhar:', navigator.canShare?.({ files: [new File([''], 'a.jpg', { type: 'image/jpeg' })] }) ? 'sim' : 'não', 'voz:', vozes());
   }
   async function testar(b) {
-    b.disabled = true; try {
-      poe('--- teste'); if (!cam.aberta) await cam.abrir({}); for (const uw of cam.temUw ? [false, true] : [false]) { if (cam.uw !== uw || cam.frontal) await cam.abrir({ uw }); const r = await cam.foto(); poe(uw ? '13 mm:' : 'principal:', limpa(cam.diario.foto), 'vídeo', `${cam.v.videoWidth}x${cam.v.videoHeight}`); const { conferir } = await import('./camera.js'); poe('  confere:', limpa(conferir(r.bitmap, cam.v))); r.bitmap.close(); }
-      if (cam.uw) await cam.abrir({}); const ev = await cam.ev(-0.7); await new Promise(o => setTimeout(o, 500)); poe('exposição pediu -0.7, ficou', ev); await cam.ev(0); poe('foco no ponto:', await cam.focar(0.5, 0.5)); const nota = {}, t = performance.now(), n = await somada({ cam, olho: null, visao: null }, emPe(cam.v, 0, false, 480), nota); poe('noite:', n ? `${n.bitmap.width}x${n.bitmap.height} ${n.origem} de ${n.n} em ${Math.round(performance.now() - t)} ms` : 'não saiu', limpa(nota)); n?.bitmap.close(); poe('fim');
-    } catch (e) { poe('falhou:', e.name, e.message); } b.disabled = false; txt.scrollIntoView({ block: 'end' });
+    b.disabled = copia.disabled = true; b.textContent = 'Testando'; const { conferir } = await import('./camera.js'), dorme = ms => new Promise(o => setTimeout(o, ms)), luz = x => 'luz ' + claridade(x).toFixed(4);
+    const etapa = async (nome, f, ms = 9000) => { // cada passo tem prazo: se um travar, os outros seguem
+      const t = performance.now(); let ok = true; try { const r = await Promise.race([f(), new Promise((_, n) => setTimeout(() => n(new Error(`passou de ${ms / 1000} s`)), ms))]); poe(`${nome}:`, ...[r].flat(), `em ${Math.round(performance.now() - t)} ms`); } catch (e) { ok = false; poe(`${nome}: falhou`, e.name, e.message); }
+      txt.scrollIntoView({ block: 'end' }); return ok;
+    };
+    const foto = async () => { const r = await cam.foto(), l = luz(r.bitmap), c = conferir(r.bitmap, cam.v); r.bitmap.close(); return [limpa(cam.diario.foto), `vídeo ${cam.v.videoWidth}x${cam.v.videoHeight}`, 'confere', limpa(c), l]; };
+    poe('--- teste'); if (await etapa('câmera', async () => { if (!cam.aberta || cam.uw || cam.frontal) await cam.abrir({}); await cam.automatica(); return luz(cam.v); }, 12000)) {
+      await etapa('principal', foto, 17000); await etapa('exposição -0.7', async () => { const v = await cam.ev(-0.7); await dorme(600); const l = luz(cam.v); await cam.ev(0); return ['ficou', v, l]; });
+      if (cam.cap.exposureMode?.includes('manual')) {
+        await etapa('automático', async () => { await dorme(500); return [`${await cam.tempoAgora()} ms`, luz(cam.v)]; });
+        for (const [ms, iso] of [[8.3, 800], [33.3, 800], [100, 800], [100, 3200]]) await etapa(`${ms} ms ISO ${iso}`, async () => { const r = await cam.manual(ms, iso); await dorme(900); const c = cam.conf; return [r ? 'aceitou' : 'recusou', c.exposureMode, c.exposureTime, c.iso, luz(cam.v)]; });
+        await etapa('foto com 100 ms', foto, 17000); await etapa('voltou', async () => { await cam.automatica(); await dorme(900); return [cam.conf.exposureMode, luz(cam.v)]; });
+      }
+      await etapa('foco no ponto', () => cam.focar(0.5, 0.5)); await etapa('noite', async () => { const nota = {}, n = await somada({ cam, olho: null, visao: null }, emPe(cam.v, 0, false, 480), nota); if (!n) return ['não saiu', limpa(nota)]; const t = `${n.bitmap.width}x${n.bitmap.height} ${n.origem} de ${n.n}`; n.bitmap.close(); return [t, limpa(nota)]; }, 30000);
+    }
+    if (cam.temUw) { if (await etapa('13 mm abriu', () => cam.abrir({ uw: true }), 12000)) await etapa('13 mm', foto, 17000); await etapa('principal de volta', () => cam.abrir({}), 12000); }
+    await etapa('voz', async () => { for (let i = 0; i < 8 && !vozes(); i++) await dorme(200); return vozes(); }); poe('fim'); b.disabled = copia.disabled = false; b.textContent = 'Testar'; txt.scrollIntoView({ block: 'end' }); aviso('Teste pronto. Toque em Copiar.');
   }
 }

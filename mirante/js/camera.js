@@ -36,7 +36,7 @@ export class Camera {
     this.trilha = fl.getVideoTracks()[0]; this.v.srcObject = fl; this.v.muted = true; this.v.playsInline = true;
     await prazo(new Promise(o => { if (this.v.readyState >= 2) o(); else this.v.onloadeddata = () => o(); }), 6000, 'a câmera não mandou imagem').catch(e => { if (!this.v.videoWidth) throw e; }); try { await this.v.play(); } catch { /* o toque do usuário libera */ }
     if (window.ImageCapture) try { this.ic = new ImageCapture(this.trilha); prazo(this.ic.getPhotoCapabilities(), 4000).then(p => { this.pc = p; }).catch(() => {}); } catch { this.ic = null; }
-    this.evAgora = 0; const c = this.cap; if (c.focusMode?.includes('continuous')) this.por({ focusMode: 'continuous' });
+    this.evAgora = 0; this.naMao = false; this.folga = null; const c = this.cap; if (c.focusMode?.includes('continuous')) this.por({ focusMode: 'continuous' });
     return true;
   }
   async listar() {
@@ -51,13 +51,23 @@ export class Camera {
 
   async por(c) { try { await this.trilha.applyConstraints({ advanced: [c] }); return true; } catch { return false; } }
   /** Exposição em pontos. Devolve o que o aparelho aceitou. */
-  async ev(v) { const e = this.cap.exposureCompensation; if (!e || e.max == null || e.max === e.min) return 0; const p = e.step || 0.1, x = Math.max(e.min, Math.min(e.max, Math.round(v / p) * p)); if (Math.abs(x - (this.evAgora || 0)) < p * 0.9) return this.evAgora || 0; if (await this.por({ exposureMode: 'continuous', exposureCompensation: x }) || await this.por({ exposureCompensation: x })) this.evAgora = x; return this.evAgora || 0; }
+  async ev(v) { const e = this.cap.exposureCompensation; if (this.naMao) return this.evAgora || 0; if (!e || e.max == null || e.max === e.min) return 0; const p = e.step || 0.1, x = Math.max(e.min, Math.min(e.max, Math.round(v / p) * p)); if (Math.abs(x - (this.evAgora || 0)) < p * 0.9) return this.evAgora || 0; if (await this.por({ exposureMode: 'continuous', exposureCompensation: x }) || await this.por({ exposureCompensation: x })) this.evAgora = x; return this.evAgora || 0; }
   /** Foca no ponto (0..1 da imagem do vídeo, sem espelho). O Chrome lê o ponto na posição do sensor, que é deitado. */
   async focar(x, y) {
     const c = this.cap, em = this.v.videoHeight >= this.v.videoWidth, p = !em ? { x, y } : this.frontal ? { x: 1 - y, y: x } : { x: y, y: 1 - x }, a = {};
     if ('pointsOfInterest' in (navigator.mediaDevices.getSupportedConstraints?.() || {})) a.pointsOfInterest = [p]; if (c.focusMode?.includes('single-shot')) a.focusMode = 'single-shot'; if (!Object.keys(a).length) return false;
     const ok = await this.por(a); clearTimeout(this.tFoco); this.tFoco = setTimeout(() => { if (this.cap.focusMode?.includes('continuous')) this.por({ focusMode: 'continuous', pointsOfInterest: [] }); }, 4500); return ok;
   }
+  /** O Chrome deixa escolher tempo e ISO neste celular? exposureTime vem em décimos de milésimo de segundo. Depois de duas recusas, não insiste mais. */
+  get podeManual() { const c = this.cap; return (this.recusas || 0) < 2 && !!c.exposureMode?.includes('manual') && c.exposureTime?.max >= 500 && c.iso?.max >= 800; }
+  /** Tempo que o automático está usando, em ms (0 = o celular não conta). */
+  async tempoAgora() { try { await prazo(this.ic.getPhotoSettings(), 700); } catch { /* fica o último que ele contou */ } return (this.conf.exposureTime || 0) / 10; }
+  /** Exposição na mão: tempo em ms e ISO. Devolve o que foi pedido, ou null se o celular recusou. */
+  async manual(ms, iso) {
+    const c = this.cap, t = Math.max(c.exposureTime.min, Math.min(c.exposureTime.max, Math.round(ms * 10))), i = Math.round(Math.max(c.iso.min, Math.min(c.iso.max, iso))), tudo = { exposureMode: 'manual', exposureTime: t, iso: i }, p = x => prazo(this.por(x), 1500).catch(() => false);
+    this.naMao = true; if (!await p(tudo) || this.conf.exposureMode !== 'manual') { await p({ exposureMode: 'manual' }); if (!await p(tudo)) return null; } return { ms: t / 10, iso: i }; // há celular que só aceita o tempo depois do modo
+  }
+  async automatica() { const e = this.evAgora || 0; this.naMao = false; return prazo(this.por({ exposureMode: 'continuous', ...(e ? { exposureCompensation: e } : {}) }), 1500).catch(() => false); }
   get temTocha() { return !!this.cap.torch; }
   async tocha(l) { if (this.temTocha) { await this.por({ torch: !!l }); this.acesa = !!l; } }
 
@@ -72,12 +82,24 @@ export class Camera {
       const op = {}, W = this.pc?.imageWidth?.max, H = this.pc?.imageHeight?.max; if (W && H) { const k = Math.min(1, teto / Math.max(W, H)); op.imageWidth = Math.round(W * k); op.imageHeight = Math.round(H * k); }
       const luz = this.pc?.fillLightMode || []; if (flash && luz.includes('flash')) op.fillLightMode = 'flash'; else if (luz.includes('off')) op.fillLightMode = 'off';
       for (const o of [op, op.fillLightMode ? { fillLightMode: op.fillLightMode } : {}]) {
-        try { const blob = await prazo(this.ic.takePhoto(o), 7000), bitmap = await createImageBitmap(blob); if (Math.max(bitmap.width, bitmap.height) < 600) throw new Error('foto pequena'); this.diario.foto = { w: bitmap.width, h: bitmap.height, kb: Math.round(blob.size / 1024), ms: Math.round(performance.now() - t0), pediu: o, erros }; return { blob, bitmap, origem: 'foto' }; }
+        try { const blob = await prazo(this.ic.takePhoto(o), 7000), bitmap = await createImageBitmap(blob), exif = await dadosDaFoto(blob); if (Math.max(bitmap.width, bitmap.height) < 600) throw new Error('foto pequena'); this.diario.foto = { exif, w: bitmap.width, h: bitmap.height, kb: Math.round(blob.size / 1024), ms: Math.round(performance.now() - t0), pediu: o, erros }; return { blob, bitmap, exif, origem: 'foto' }; }
         catch (e) { erros.push(e.name + ': ' + e.message); if (this.trilha?.readyState !== 'live') break; }
       }
     }
     const bitmap = await this.quadro(), blob = await paraJpeg(bitmap, 0.95); this.diario.foto = { w: bitmap.width, h: bitmap.height, video: true, ms: Math.round(performance.now() - t0), erros }; return { blob, bitmap, origem: 'video' };
   }
+}
+
+/** Tempo (ms) e ISO que a câmera gravou no arquivo, ou null. */
+export async function dadosDaFoto(blob) {
+  const v = new DataView(await blob.slice(0, 131072).arrayBuffer()); let p = 2; try {
+    if (v.getUint16(0) !== 0xffd8) return null;
+    for (; p < v.byteLength - 16; p += 2 + v.getUint16(p + 2)) {
+      const m = v.getUint16(p); if (m < 0xffc0 || m === 0xffda) return null; if (m !== 0xffe1 || v.getUint32(p + 4) !== 0x45786966) continue;
+      const b = p + 10, le = v.getUint16(b) === 0x4949, u2 = o => v.getUint16(b + o, le), u4 = o => v.getUint32(b + o, le), ifd = o => { const r = {}; for (let i = 0, n = u2(o); i < n; i++) r[u2(o + 2 + i * 12)] = o + 10 + i * 12; return r; }, a = ifd(u4(4)); if (!a[0x8769]) return null;
+      const x = ifd(u4(a[0x8769])), t = x[0x829a] && u4(x[0x829a]); return { ms: t && u4(t + 4) ? +(u4(t) / u4(t + 4) * 1000).toFixed(1) : null, iso: x[0x8827] ? u2(x[0x8827]) : null };
+    }
+  } catch { /* arquivo sem etiqueta */ } return null;
 }
 
 export async function paraJpeg(b, q = 0.92, tipo = 'image/jpeg') {
