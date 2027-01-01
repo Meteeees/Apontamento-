@@ -1,7 +1,7 @@
 /* O clique. Escolhe como captar (foto cheia, melhor de alguns quadros, foto cheia somada a uma pilha de quadros, quatro momentos), confere o que saiu e monta a ficha da foto. */
 import { comum, conferir, janela, paraJpeg } from './camera.js';
 import { Pilha } from './empilhar.js';
-import { limpar } from './limpar.js';
+import { limpar, bate } from './limpar.js';
 import { matriz, encaixar, aplica } from './revelar.js';
 import { quadroCentral } from './enquadre.js';
 import { GENTE, receita } from './receitas.js';
@@ -50,6 +50,8 @@ async function empilhar(cam, passo, n = 12, prazo = 1900) {
 }
 /** Foto de um canvas da placa de vídeo: lê o desenho antes que ele seja limpo. */
 const deTela = async t => { const [bitmap, blob] = await Promise.all([createImageBitmap(t), paraJpeg(t, 0.95)]); return { bitmap, blob }; };
+/** O mesmo para a foto que saiu da limpeza, conferida com a que entrou. */
+const deLimpa = async L => { const t = await deTela(L.tela), ok = bate(t.bitmap, L.mapa); delete L.tela; delete L.mapa; if (!ok) { t.bitmap.close(); throw new Error('a placa devolveu outra imagem'); } return t; };
 /** Quanto clarear: a noite continua noite, o contraluz abre a sombra. */
 const ganhoDe = (luz, c) => luz === 'contraluz' ? lim(0.17 / c, 1, 1.9) : lim(0.085 / c, 1, 2.6);
 const claridade = t => { const c = new OffscreenCanvas(48, 48), x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(t, 0, 0, 48, 48); const d = x.getImageData(0, 0, 48, 48).data; let s = 0; for (let i = 0; i < d.length; i += 4) for (let k = 0; k < 3; k++) { const v = d[i + k] / 255; s += [0.2126, 0.7152, 0.0722][k] * (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); } return s / 2304 + 1e-4; };
@@ -67,8 +69,8 @@ export async function somada({ cam, olho, visao, passo, aoCaptar }, visor, nota)
       const pv = visor.width / visor.height, mini = jan && p ? new OffscreenCanvas(...(pv < 1 ? [Math.round(1440 * pv), 1440] : [1440, Math.round(1440 / pv)])) : null; if (mini) { const x = mini.getContext('2d', { alpha: false }); x.imageSmoothingQuality = 'medium'; pintar(x, r.bitmap, matriz({ q: jan, rot: conf.rot, espelho: conf.espelho }), 0, 0, mini.width, mini.height); }
       const L = limpar(p || placa(), r.bitmap, { pilha: !!mini, conf, jan, mini, ganho: ganhoDe(luz, claridade(r.bitmap)) });
       if (L && p && L.nitida != null && L.nitida < 0.62) { nota.trocou = 'tremida'; nota.nitida = L.nitida; } // a mão tremeu na foto: fica só a pilha
-      else if (L) { const t = await deTela(L.tela); delete L.tela; nota.limpeza = L; r.bitmap.close(); return { ...t, origem: 'soma', conf, jan, n: (p?.n || 0) + 1 }; }
-    } catch (e) { console.warn('Mirante, limpeza:', e); }
+      else if (L) { const t = await deLimpa(L); nota.limpeza = L; r.bitmap.close(); return { ...t, origem: 'soma', conf, jan, n: (p?.n || 0) + 1 }; }
+    } catch (e) { console.warn('Mirante, limpeza:', e); nota.falha = e.message; }
     if (!p) return { ...r, conf, jan, n: 1 };
   }
   r?.bitmap.close(); if (!p) return null; const t = await deTela(p.fechar({ ganho: ganhoDe(luz, p.claridade()), nitidez: 0.3 })); return { ...t, origem: 'pilha', conf: cru, jan: null, n: p.n };
@@ -121,7 +123,7 @@ export function endireitar(f, s, v) {
 /** Foto cheia com ruído visível (sombra, lugar fechado): limpa sozinha, sem pilha. Devolve {blob, bitmap} ou null se ela já é limpa. */
 export async function limparSe(f, bitmap) {
   while (tirando) await dorme(150); // a placa de vídeo está com a foto que está sendo tirada
-  if (f.origem !== 'foto' || f.capta?.limpeza || f.pronta || f.ow * f.oh > 17e6) return null; const L = limpar(placa(), bitmap, { minimo: 1.6, forca: 0.8, nitidez: 0.3 }); if (!L) return null; f.capta = { ...f.capta, limpeza: { ruido: L.ruido, ms: L.ms, fez: !!L.tela } }; return L.tela ? deTela(L.tela) : null;
+  if (f.origem !== 'foto' || f.capta?.limpeza || f.pronta || f.ow * f.oh > 17e6) return null; const L = limpar(placa(), bitmap, { minimo: 1.6, forca: 0.8, nitidez: 0.3 }); if (!L) return null; f.capta = { ...f.capta, limpeza: { ruido: L.ruido, ms: L.ms, fez: !!L.tela } }; return L.tela ? deLimpa(L) : null;
 }
 /** Depois do clique, com calma: olha a foto cheia, acerta o recorte, mede a luz e separa a pessoa do fundo. */
 export async function acabar(f, bitmap, olho, { pref = {}, op = {}, importada = false } = {}) {

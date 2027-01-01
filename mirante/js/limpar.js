@@ -9,6 +9,8 @@ vec3 volta(vec3 y){ float t = y.x-y.z+.5; return vec3(t+y.y-.5, y.x+y.z-.5, t-y.
 float ru(vec4 n, float y){ return y<.18 ? mix(n.x, n.y, clamp((y-.07)/.11, 0., 1.)) : y<.35 ? mix(n.y, n.z, (y-.18)/.17) : mix(n.z, n.w, clamp((y-.35)/.3, 0., 1.)); }
 // onde a região é cheia de textura o olho não vê ruído, e limpar ali só apagaria detalhe
 vec2 calma(sampler2D te, vec2 n){ return 1.-.85*smoothstep(vec2(1.5), vec2(5.), texture(te, uv).yz/256./n); }
+// junto de um contorno a média em volta não separa ruído de detalhe: lá a comparação é só ao longo da linha. xy: direção da linha, z: quanto é contorno
+vec3 linha(sampler2D s1, vec2 px, float n){ vec2 g = vec2(texture(s1, uv+vec2(2.,0.)*px).x-texture(s1, uv-vec2(2.,0.)*px).x, texture(s1, uv+vec2(0.,2.)*px).x-texture(s1, uv-vec2(0.,2.)*px).x); float m = dot(g, g); return vec3(vec2(-g.y, g.x)/sqrt(m+1e-9), smoothstep(6., 30., m/n)); }
 // ponto sozinho, fora da faixa dos oito vizinhos e sem passar muito do ruído, é defeito e não detalhe
 vec3 semPonto(vec3 c, vec3 mn, vec3 mx, vec2 n){ vec3 l = clamp(c, mn, mx), e = abs(c-l); return vec3(e.x<6.*sqrt(n.x) ? l.x : c.x, max(e.y, e.z)<6.*sqrt(n.y) ? l.yz : c.yz); }
 `, TOQUES = `const vec2 T[21] = vec2[21](vec2(0.), vec2(1.,0.), vec2(-1.,0.), vec2(0.,1.), vec2(0.,-1.), vec2(1.,1.), vec2(-1.,1.), vec2(1.,-1.), vec2(-1.,-1.), vec2(2.,0.), vec2(-2.,0.), vec2(0.,2.), vec2(0.,-2.), vec2(2.,1.), vec2(-2.,-1.), vec2(1.,2.), vec2(-1.,-2.), vec2(2.,-1.), vec2(-2.,1.), vec2(1.,-2.), vec2(-1.,2.));
@@ -35,20 +37,23 @@ void main(){ float D = 0., C = 0.; vec3 a = texture(ab, uv).rgb; for(int i=0;i<1
   encolhe: CAB + `uniform sampler2D t; uniform vec2 px;
 void main(){ float m = 1.; for(int j=-2;j<=2;j++) for(int i=-2;i<=2;i++) if(i*i+j*j<7) m = min(m, texture(t, uv+vec2(float(i),float(j))*px*1.5).x); cor = vec4(m); }`,
   // junta um tamanho de detalhe: pilha onde confere com a foto, e o que sobrar na altura do ruído sai
-  junta: COR + TOQUES + `uniform sampler2D s, s1, k, k1, r, ab, mv, te; uniform vec2 px, forca; uniform vec4 nY, nC; uniform float comK, nf, t, anel;
+  junta: COR + TOQUES + `uniform sampler2D s, s1, k, k1, r, ab, mv, te; uniform vec2 px, forca; uniform vec4 nY, nC; uniform float comK, nf, t, anel, fio;
 void main(){ vec3 s0 = texture(s1, uv).rgb, c0, mn = vec3(1.), mx = vec3(0.); vec2 n = vec2(ru(nY, s0.x), ru(nC, s0.x))+1e-7, v = vec2(0.), o = vec2(0.), d2 = vec2(0.), vk = vec2(0.); vec3 b = vec3(0.), bk = vec3(0.), a = vec3(1.); float pk = 0.; if(comK>.5){ a = texture(ab, uv).rgb; pk = texture(k, uv).a*texture(mv, uv).x; }
  for(int i=1;i<9;i++){ c0 = texture(s, uv+T[i]*px).rgb; mn = min(mn, c0); mx = max(mx, c0); } c0 = semPonto(texture(s, uv).rgb, mn, mx, n);
  for(int i=0;i<21;i++){ vec2 u = uv+T[i]*px; vec3 c = (i==0 ? c0 : texture(s, u).rgb)-texture(s1, u).rgb; vec2 q2 = vec2(c.x*c.x, dot(c.yz,c.yz)); if(i<9) v += q2; else o += q2; if(i==0) b = c; if(pk>.15){ vec3 q = (texture(k, u).rgb-texture(k1, u).rgb)*a, d = q-c; d2 += vec2(d.x*d.x, dot(d.yz,d.yz)); vk += vec2(q.x*q.x, dot(q.yz,q.yz)); if(i==0) bk = q; } }
  v = anel>.5 ? min(v/9., o/6.) : (v+o)/21.; d2 /= 21.; vk /= 21.; vec2 w = vec2(0.); float nk = max(1., nf*pk);
  if(pk>.15){ vec2 e = d2/(n*(1.+1./nk)); w = (1.-smoothstep(1.7, 5., e))*smoothstep(.15, .4, pk); w.y *= .35+.65*w.x; }
- vec3 m = b+vec3(w.x, w.yy)*(bk-b); vec2 resto = (1.-w)*(1.-w)+w*w/nk, vm = mix(v, vk, w), g = mix(vec2(1.), max(vec2(0.), 1.-t*n*resto/max(vm, 1e-8)), forca*calma(te, n));
+ vec3 m = b+vec3(w.x, w.yy)*(bk-b); vec2 resto = (1.-w)*(1.-w)+w*w/nk; vec3 l = linha(s1, px, n.x); l.z *= fio*calma(te, n).x;
+ if(l.z>0.){ vec3 so = m, q2 = m*m; for(int i=1;i<4;i++) for(int j=-1;j<2;j+=2){ vec2 u = uv+l.xy*float(i*j)*px; vec3 c = texture(s, u).rgb-texture(s1, u).rgb; if(pk>.15) c += vec3(w.x, w.yy)*((texture(k, u).rgb-texture(k1, u).rgb)*a-c); so += c; q2 += c*c; } so /= 7.; vec2 vl = (vec2(q2.x, q2.y+q2.z)/7.-vec2(so.x*so.x, dot(so.yz, so.yz)))*7./6., gl = max(vec2(0.), 1.-t*n*resto/max(vl, 1e-8)); m = mix(m, so+(m-so)*gl.xyy, l.z*forca.x); }
+ vec2 vm = mix(v, vk, w), g = mix(vec2(1.), max(vec2(0.), 1.-t*n*resto/max(vm, 1e-8)), forca*calma(te, n));
  cor = vec4(texture(r, uv).rgb+m*g.xyy, 1.); }`,
   // último tamanho, só da foto: detalhe fino limpo, nitidez onde há detalhe de verdade, e a claridade
   fecha: COR + TOQUES + `uniform sampler2D s, s1, r, r2, te; uniform vec2 px, forca; uniform vec4 nY, nC; uniform float t, nit, ganho;
 float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233)))*43758.5453); }
 void main(){ float y1 = texture(s1, uv).x; vec2 n = vec2(ru(nY, y1), ru(nC, y1))+1e-7, v = vec2(0.); vec3 b, mn = vec3(1.), mx = vec3(0.);
  for(int i=1;i<9;i++){ vec2 u = uv+T[i]*px; vec3 c = ida(texture(s, u).rgb); mn = min(mn, c); mx = max(mx, c); c -= texture(s1, u).rgb; v += vec2(c.x*c.x, dot(c.yz,c.yz)); }
- b = semPonto(ida(texture(s, uv).rgb), mn, mx, n)-texture(s1, uv).rgb; v = (v+vec2(b.x*b.x, dot(b.yz,b.yz)))/9.;
+ b = semPonto(ida(texture(s, uv).rgb), mn, mx, n)-texture(s1, uv).rgb; v = (v+vec2(b.x*b.x, dot(b.yz,b.yz)))/9.; vec3 l = linha(s1, px, n.x); l.z *= calma(te, n).x;
+ if(l.z>0.){ vec3 so = b, q2 = b*b; for(int i=1;i<4;i++) for(int j=-1;j<2;j+=2){ vec2 u = uv+l.xy*float(i*j)*px; vec3 c = ida(texture(s, u).rgb)-texture(s1, u).rgb; so += c; q2 += c*c; } so /= 7.; vec2 vl = (vec2(q2.x, q2.y+q2.z)/7.-vec2(so.x*so.x, dot(so.yz, so.yz)))*7./6., gl = max(vec2(0.), 1.-t*n/max(vl, 1e-8)); b = mix(b, so+(b-so)*gl.xyy, l.z*forca.x); }
  vec2 o = vec2(0.); for(int i=9;i<21;i++){ vec2 u = uv+T[i]*px; vec3 c = ida(texture(s, u).rgb)-texture(s1, u).rgb; o += vec2(c.x*c.x, dot(c.yz,c.yz)); } v = min(v, o/6.); vec2 c0 = max(vec2(0.), 1.-t*n/max(v, 1e-8)), g = mix(vec2(1.), c0, forca*calma(te, n)); vec3 y = texture(r, uv).rgb; float d1 = y.x-texture(r2, uv).x;
  y.x += b.x*g.x*(1.+nit*c0.x)+clamp(d1*nit*.45*c0.x, -.05, .05); y.yz += b.yz*g.y; vec3 c = clamp(volta(y), 0., 1.);
  if(ganho!=1.){ c = lin(c)*ganho; float m = max(c.r, max(c.g, c.b)); if(m>.8) c *= (.8+.2*(1.-exp(-(m-.8)/.2)))/m; c = cod(c); }
@@ -71,11 +76,16 @@ function contraste(S, K, w, h) { const o = new Float32Array(w * h * 4), r = Math
 function igualar(a, b) { const n = a.length, i = Uint32Array.from(a, (_, k) => k).sort((x, y) => a[x] - a[y]), s = Float32Array.from(b).sort(), o = new Float32Array(n); for (let k = 0; k < n; k++) o[i[k]] = s[Math.floor(k * s.length / n)]; return o; }
 /** A mesma troca de claridade de g0 para g, aplicada na imagem de tamanho médio. */
 function igualarF(f, g0, g) { const T = new Float32Array(257).fill(-1), s = new Float32Array(257), n = new Float32Array(257); for (let i = 0; i < g.length; i++) { const k = Math.round(g0[i]); s[k] += g[i]; n[k]++; } let u = -1; for (let k = 0; k < 257; k++) if (n[k]) { T[k] = s[k] / n[k]; if (u < 0) T.fill(T[k], 0, k); else for (let j = u + 1; j < k; j++) T[j] = T[u] + (T[k] - T[u]) * (j - u) / (k - u); u = k; } if (u >= 0) T.fill(T[u], u); const o = new Float32Array(f.length); for (let i = 0; i < o.length; i++) { const a = Math.floor(f[i]), q = f[i] - a; o[i] = T[a] * (1 - q) + T[a + 1] * q; } return o; }
+/** A placa devolveu a mesma cena? Compara a saída, bem reduzida, com a foto que entrou: defeito de placa vira foto sem limpeza, e não foto estragada. Chamar com a foto já pronta, para não travar a tela. m: o mapa que limpar devolve. */
+export function bate(img, m) {
+  const c = new OffscreenCanvas(m.w, m.h), x = c.getContext('2d', { alpha: false }); x.imageSmoothingQuality = 'medium'; x.drawImage(img, 0, 0, m.w, m.h); const d = x.getImageData(0, 0, m.w, m.h).data, g = m.ganho ** 0.45, n = d.length / 4; let a = 0, z = 0, e = 0;
+  for (let i = 0; i < d.length; i += 4) { const s = (d[i] + 2 * d[i + 1] + d[i + 2]) / 1020, t = Math.min(1, m.s[i] * g); a += s; z += t; e += Math.abs(s - t); } a /= n; z /= n; e /= n; return a > z * 0.7 - 0.01 && a < z * 1.4 + 0.01 && e < 0.35 * z + 0.03;
+}
 const inversa = m => { const [a, b, c, d, e, f] = m, k = a * e - b * d; return [e / k, -b / k, (b * f - c * e) / k, -d / k, a / k, (c * d - a * f) / k]; }, depois = (m, n) => [m[0] * n[0] + m[1] * n[3], m[0] * n[1] + m[1] * n[4], m[0] * n[2] + m[1] * n[5] + m[2], m[3] * n[0] + m[4] * n[3], m[3] * n[1] + m[4] * n[4], m[3] * n[2] + m[4] * n[5] + m[5]];
 
 /** Limpa a foto e, com pilha = true, junta a ela os quadros já somados em p. conf: giro e espelho da foto em relação ao vídeo.
     minimo: abaixo desse ruído não mexe, e tela volta null.
-    p: Pilha (empresta a placa de vídeo) · Devolve {tela, ruido, uso, nitida, ms} ou null se a placa não aguentar. */
+    p: Pilha (empresta a placa de vídeo) · Devolve {tela, mapa, ruido, uso, nitida, ms} ou null se a placa não aguentar. */
 export function limpar(p, foto, { pilha = false, conf = { rot: 0, espelho: false }, jan = null, mini = null, forca = 0.85, nitidez = 0.5, ganho = 1, minimo = 0 } = {}) {
   const gl = p.gl, t0 = performance.now(), W = foto.width, H = foto.height, lixo = []; if (gl.isContextLost() || Math.max(W, H) > Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE), gl.getParameter(gl.MAX_RENDERBUFFER_SIZE))) return null;
   const dez = (w, h, meia) => { const t = p.tex(); if (meia) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, w, h, 0, gl.RGBA, gl.HALF_FLOAT, null); else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB10_A2, w, h, 0, gl.RGBA, gl.UNSIGNED_INT_2_10_10_10_REV, null); const f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); const a = { t, f, w, h }; lixo.push(a); return a; };
@@ -101,9 +111,9 @@ export function limpar(p, foto, { pilha = false, conf = { rot: 0, espelho: false
     if (K) { const g = G[2], soma = [0, 1, 2, 3].map(f => ruido.slice(2).reduce((t, r) => t + r.y[f], 0)), a = dez(g.w, g.h, true); mv = dez(g.w, g.h, true); p.passa('mexeu', a, { s: g.t, k: K[2].t, st: G[T].t, kt: K[T].t, ab: ab.t, px: [1 / g.w, 1 / g.h], nY: soma, nf }); p.passa('encolhe', mv, { t: a.t, px: [1 / g.w, 1 / g.h] }); const d = ler(mv); for (let i = 0; i < d.length; i += 4) uso += d[i]; uso /= d.length / 4; solta(a); }
     for (let k = T - 1; k >= 0; k--) {
       const g = G[k], { y: nY, c: nC } = ruido[k], t = k < 2 ? 1.7 : k < 3 ? 1.5 : 1.2;
-      if (k) { const a = R[k] = dez(g.w, g.h, k > 2); p.passa('junta', a, { ...us[k], mv: mv ? mv.t : nada, r: R[k + 1].t, nY, nC, nf, t, anel: k < 3 ? 1 : 0, forca: [forca, Math.min(1, forca * 1.12)] }); }
+      if (k) { const a = R[k] = dez(g.w, g.h, k > 2); p.passa('junta', a, { ...us[k], mv: mv ? mv.t : nada, r: R[k + 1].t, nY, nC, nf, t, anel: k < 3 ? 1 : 0, fio: k < 2 ? 1 : 0, forca: [forca, Math.min(1, forca * 1.12)] }); }
       else { p.tela.width = W; p.tela.height = H; if (gl.drawingBufferWidth !== W || gl.drawingBufferHeight !== H) return null; p.passa('fecha', null, { s: g.t, s1: G[1].t, r: R[1].t, r2: R[2].t, px: us[0].px, te: us[0].te, nY, nC, t, nit: nitidez, ganho, forca: [forca, 1] }); }
     }
-    return { tela: p.tela, ruido: resumo, uso: +uso.toFixed(2), mov, nitida: nitida && +nitida.toFixed(2), ms: Math.round(performance.now() - t0) };
+    return { tela: p.tela, mapa: { s: topoS, w: G[T].w, h: G[T].h, ganho }, ruido: resumo, uso: +uso.toFixed(2), mov, nitida: nitida && +nitida.toFixed(2), ms: Math.round(performance.now() - t0) };
   } finally { for (const a of lixo) { gl.deleteTexture(a.t); if (a.f) gl.deleteFramebuffer(a.f); } }
 }

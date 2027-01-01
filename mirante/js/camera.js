@@ -73,7 +73,7 @@ export class Camera {
       const luz = this.pc?.fillLightMode || []; if (flash && luz.includes('flash')) op.fillLightMode = 'flash'; else if (luz.includes('off')) op.fillLightMode = 'off';
       for (const o of [op, op.fillLightMode ? { fillLightMode: op.fillLightMode } : {}]) {
         try { const blob = await prazo(this.ic.takePhoto(o), 7000), bitmap = await createImageBitmap(blob); if (Math.max(bitmap.width, bitmap.height) < 600) throw new Error('foto pequena'); this.diario.foto = { w: bitmap.width, h: bitmap.height, kb: Math.round(blob.size / 1024), ms: Math.round(performance.now() - t0), pediu: o, erros }; return { blob, bitmap, origem: 'foto' }; }
-        catch (e) { erros.push(e.name + ': ' + e.message); if (this.trilha.readyState !== 'live') break; }
+        catch (e) { erros.push(e.name + ': ' + e.message); if (this.trilha?.readyState !== 'live') break; }
       }
     }
     const bitmap = await this.quadro(), blob = await paraJpeg(bitmap, 0.95); this.diario.foto = { w: bitmap.width, h: bitmap.height, video: true, ms: Math.round(performance.now() - t0), erros }; return { blob, bitmap, origem: 'video' };

@@ -120,8 +120,8 @@ function desenharPecas() {
 function mudou() { ultPeca = ultTexto = ''; if (visor) { visor.refazer(); visor.zerar(true); etiquetas(); } desenharPecas(); }
 const opcao = (des, nome, extra, frase, on, f) => el('button.opcao', { 'aria-pressed': String(on), onclick: f }, el('span.des', { html: des }), el('span', {}, el('b', {}, nome, extra ? el('span', {}, ' ' + extra) : ''), el('small', {}, frase)));
 function abrirCorpos() {
-  folha('Câmera', [el('div.opcoes', {}, CORPOS.map(c => opcao(desenhoCorpo(c.id), c.nome, c.rotulo, c.frase, pref.corpo === c.id, async () => { await voltar(); meia = null; gravar({ corpo: c.id }); mudou(); if (c.modo === 'dupla') { critica = 0; dizer('quadro', 'Duas fotos lado a lado', 'Dispare a primeira.'); } }))),
-    el('h3', {}, 'Com a câmera da Samsung'), el('div.opcoes', {}, el('button.opcao', { onclick: async () => { await voltar(); abrirCinquenta(app); } }, el('span.des', { html: ic('camera', 44) }), el('span', {}, el('b', {}, 'Foto de 50 MP'), el('small', {}, 'Mais detalhe para recortar e ampliar. Você fotografa lá e o Mirante revela aqui.'))))], { alta: true });
+  folha('Câmera', [el('div.opcoes', {}, el('button.opcao', { onclick: async () => { await voltar(); abrirCinquenta(app); } }, el('span.des', { html: ic('camera', 44) }), el('span', {}, el('b', {}, 'Foto de 50 MP'), el('small', {}, 'Você fotografa na câmera da Samsung e o Mirante revela aqui.')))),
+    el('h3', {}, 'Câmeras do Mirante'), el('div.opcoes', {}, CORPOS.map(c => opcao(desenhoCorpo(c.id), c.nome, c.rotulo, c.frase, pref.corpo === c.id, async () => { await voltar(); meia = null; gravar({ corpo: c.id }); mudou(); if (c.modo === 'dupla') { critica = 0; dizer('quadro', 'Duas fotos lado a lado', 'Dispare a primeira.'); } })))], { alta: true });
 }
 async function usarLente(id) { const u = LENTE[id]?.uw, era = cam.uw; if (visor) visor.zoom = null; gravar({ lente: id }); if (!!u !== !!era && !frontal && cam.aberta) await ligar(!!u); mudou(); }
 function abrirLentes() { folha('Lente', el('div.opcoes', {}, LENTES.filter(l => !l.uw || (cam.temUw && !frontal)).map(l => opcao(desenhoLente(l), l.nome, l.id === 'auto' && visor ? `agora ${visor.mm} mm` : '', l.frase, pref.lente === l.id, async () => { await voltar(); usarLente(l.id); }))), { alta: true }); }
@@ -176,7 +176,7 @@ function revelar({ f, blob, bitmap }, op) {
   revelando++; $('#b-rolo').classList.add('revelando');
   const p = filaRev.then(async () => {
     try {
-      await guardar(f, blob); try { const l = await limparSe(f, bitmap); if (l) { bitmap.close(); bitmap = l.bitmap; await guardar(f, l.blob); } } catch (e) { console.warn('Mirante, limpeza:', e); }
+      await guardar(f, blob); try { const l = await limparSe(f, bitmap); if (l) { bitmap.close(); bitmap = l.bitmap; await guardar(f, l.blob); } } catch (e) { console.warn('Mirante, limpeza:', e); f.capta = { ...f.capta, falha: e.message }; }
       await acabar(f, bitmap, olho.modelos.size ? olho : null, { pref, op }); bitmap.close(); f.mini = await miniatura(f); await guardar(f); atualizarRolo(f); contarNota(f); if (pref.salva) salvarFotos([f], { quieto: true });
     } catch (e) { console.error('Mirante, revelação:', e); aviso(e?.name === 'QuotaExceededError' ? 'O celular está sem espaço. Apague fotos do rolo ou de outros apps.' : 'A revelação falhou, mas a foto está no rolo.'); atualizarRolo(); }
     finally { if (!--revelando) $('#b-rolo').classList.remove('revelando'); } return f;

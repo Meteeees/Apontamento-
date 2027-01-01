@@ -15,7 +15,8 @@ e revela com cara de filme. Roda inteiro no celular: nenhuma foto sai dele, a n�
   do vídeo e juntam a soma com a foto cheia. `conferir` compara a foto com o visor e corrige giro, espelho, recorte da
   estabilização e foto que veio escura.
 - **Limpeza** (`limpar.js`): mede o ruído na própria foto, por tamanho de detalhe e por claridade, e tira só o que está na
-  altura dele. Onde há muita textura quase não mexe. Foto já limpa passa direto.
+  altura dele. Onde há muita textura quase não mexe. Foto já limpa passa direto. Se a placa de vídeo devolver outra imagem, fica
+  a foto sem limpeza.
 - **50 MP** (`pasta.js`, `tela-cinquenta.js`): a Samsung só abre os 50 megapixels na câmera dela. Com a pasta da câmera
   ligada, a foto feita lá entra sozinha quando a pessoa volta, e sai com até 25 MP (acima disso a lente já não separa detalhe).
 - **Revelação** (`revelar.js`, `filmes.js`): WebGL2, 25 filmes e a opção "Sem filme", 9 lentes (5 distâncias e 4 de efeito)

@@ -5,7 +5,7 @@ import { tabela, TAB, K_LOG, LOG_MAX } from './filmes.js';
 const V = `#version 300 es
 in vec2 p; out vec2 uv; uniform float vira; void main(){ uv = vec2(p.x*.5+.5, vira>0. ? .5-p.y*.5 : p.y*.5+.5); gl_Position = vec4(p,0.,1.); }`;
 const CAB = `#version 300 es
-precision highp float; precision highp sampler3D; in vec2 uv; out vec4 cor; const vec3 Y = vec3(.2126,.7152,.0722);
+precision highp float; precision highp sampler2D; precision highp sampler3D; in vec2 uv; out vec4 cor; const vec3 Y = vec3(.2126,.7152,.0722);
 vec3 lin(vec3 c){ return mix(c/12.92, pow((c+.055)/1.055, vec3(2.4)), step(.04045, c)); }
 vec3 cod(vec3 c){ c = max(c, 0.); return mix(c*12.92, 1.055*pow(c, vec3(1./2.4))-.055, step(.0031308, c)); }
 `;
